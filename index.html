@@ -36,7 +36,7 @@
     .banner-alerta { background:#7f1d1d; color:#fecaca; padding:10px 12px; margin:10px 12px 0; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .toast { position:fixed; left:16px; bottom:16px; background:#1d4ed8; color:#fff; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:70; box-shadow:0 4px 14px rgba(0,0,0,.4); }
     .toast.show { opacity:1; }
-    input { padding:10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:14px; }
+    input, select { padding:10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:14px; }
     ul { padding-left:0; list-style:none; margin:10px 0; }
     .item-row { background:#0f172a; border:1px solid #1e293b; border-radius:10px; padding:8px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .item-left { display:flex; align-items:center; gap:8px; }
@@ -61,6 +61,9 @@
     .pill-listo { display:inline-block; margin-top:6px; font-size:11px; font-weight:700; background:#14532d; color:#86efac; padding:2px 8px; border-radius:999px; }
     .checks-arepa { display:flex; flex-wrap:wrap; gap:12px; }
     .checks-arepa label { display:flex; align-items:center; gap:6px; cursor:pointer; font-size:14px; }
+    .tipo-switch { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .btn-tipo { background:#0f172a; border:1px solid #334155; color:var(--muted); }
+    .btn-tipo.activo { background:#0284c7; border-color:#38bdf8; color:#fff; }
   </style>
 </head>
 <body>
@@ -85,7 +88,7 @@
     <div style="padding:12px 12px 0; display:flex; flex-direction:column; gap:8px;">
       <button class="btn-llevar-top" onclick="abrirModalLlevar()">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        Nuevo pedido para llevar 
+        Nuevo pedido para llevar
       </button>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -122,12 +125,19 @@
         </div>
       </div>
 
-      <div class="row" style="flex-wrap:wrap; justify-content:flex-start; background:#0f172a; padding:10px; border-radius:12px; border:1px solid #1e293b;">
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; font-size:14px;">
-          <input type="checkbox" id="chkLlevar" onchange="toggleLlevar()" style="width:16px; height:16px;" /> Para llevar
-        </label>
-        <input id="cliNombre" placeholder="Nombre cliente" style="display:none; flex:1; min-width:130px;" oninput="guardarDatosLlevar()" />
-        <input id="cliTel" placeholder="WhatsApp (ej. 573001234567)" style="display:none; flex:1; min-width:150px;" oninput="guardarDatosLlevar()" />
+      <div style="background:#0f172a; padding:10px; border-radius:12px; border:1px solid #1e293b; display:flex; flex-direction:column; gap:8px; margin:8px 0;">
+        <div class="row" style="flex-wrap:wrap; justify-content:flex-start; margin:0;">
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; font-size:14px;">
+            <input type="checkbox" id="chkLlevar" onchange="toggleLlevar()" style="width:16px; height:16px;" /> Para llevar
+          </label>
+          <select id="selTipoEntrega" style="display:none;" onchange="cambiarTipoEntregaMesa()">
+            <option value="recoger">Para recoger</option>
+            <option value="domicilio">Domicilio</option>
+          </select>
+          <input id="cliNombre" placeholder="Nombre cliente" style="display:none; flex:1; min-width:130px;" oninput="guardarDatosLlevar()" />
+          <input id="cliTel" placeholder="WhatsApp (ej. 573001234567)" style="display:none; flex:1; min-width:150px;" oninput="guardarDatosLlevar()" />
+        </div>
+        <input id="cliDir" placeholder="Dirección de domicilio (barrio, calle, apto)" style="display:none; width:100%;" oninput="guardarDatosLlevar()" />
       </div>
 
       <div class="section-title" style="margin-left:0;">Pedido actual de la mesa</div>
@@ -184,10 +194,15 @@
   <div class="modal" id="modalLlevar">
     <div class="box">
       <h3 style="margin-top:0;">Nuevo pedido Para Llevar</h3>
-      <p style="font-size:13px; color:var(--muted); margin-top:0;">Cuando cocina confirme el pedido listo, te aparecerá el botón <strong>Avisar WhatsApp</strong> en la mesa del mesero.</p>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">Elige si el cliente pasa a recoger o es domicilio.</p>
+      <div class="tipo-switch" style="margin-bottom:10px;">
+        <button type="button" id="btnTipoRecoger" class="btn-tipo activo" onclick="setTipoEntregaModal('recoger')">Para recoger</button>
+        <button type="button" id="btnTipoDomicilio" class="btn-tipo" onclick="setTipoEntregaModal('domicilio')">Domicilio</button>
+      </div>
       <div style="display:flex; flex-direction:column; gap:10px;">
         <input id="modLlevarNombre" placeholder="Nombre del cliente (ej. Carlos)" />
         <input id="modLlevarTel" placeholder="WhatsApp con indicativo (ej. 573001234567)" />
+        <input id="modLlevarDir" placeholder="Dirección (ej. Calle 10 # 4-22, Barrio Centro)" style="display:none;" />
       </div>
       <div class="row" style="margin-top:14px;">
         <button onclick="cerrarModal('modalLlevar')">Cancelar</button>
@@ -345,7 +360,7 @@
       stockArepas: 0,
       contadorCocina: 0,
       mesas: [1,2,3,4,5,6].map(n => ({
-        id: 'm' + n, nombre: 'Mesa ' + n, pagado: false, llevar: false, cliente: '', tel: '', items: []
+        id: 'm' + n, nombre: 'Mesa ' + n, pagado: false, llevar: false, tipoEntrega: 'recoger', cliente: '', tel: '', direccion: '', items: []
       })),
       ordenes: [],
       alertas: [],
@@ -355,6 +370,7 @@
     let state = clonar(estadoInicial);
     let mesaActivaId = null;
     let draftArepa = null;
+    let tipoEntregaModal = 'recoger';
     let sonidoActivo = false;
     let ultimaCantidadOrdenes = 0;
     let toastTimer = null;
@@ -464,24 +480,40 @@
       }
     }
 
+    function setTipoEntregaModal(tipo) {
+      tipoEntregaModal = tipo === 'domicilio' ? 'domicilio' : 'recoger';
+      btnTipoRecoger.classList.toggle('activo', tipoEntregaModal === 'recoger');
+      btnTipoDomicilio.classList.toggle('activo', tipoEntregaModal === 'domicilio');
+      modLlevarDir.style.display = tipoEntregaModal === 'domicilio' ? 'block' : 'none';
+      if (tipoEntregaModal === 'domicilio') modLlevarDir.focus();
+    }
+
     function abrirModalLlevar() {
       modLlevarNombre.value = '';
       modLlevarTel.value = '';
+      modLlevarDir.value = '';
+      setTipoEntregaModal('recoger');
       abrirModal('modalLlevar');
     }
 
     function crearPedidoLlevar() {
       const cliente = modLlevarNombre.value.trim();
       const tel = modLlevarTel.value.trim();
+      const direccion = tipoEntregaModal === 'domicilio' ? modLlevarDir.value.trim() : '';
       if (!cliente) return mostrarToast('Escribe el nombre del cliente');
+      if (tipoEntregaModal === 'domicilio' && !direccion) return mostrarToast('Escribe la dirección del domicilio');
+
       const id = 'll_' + Date.now();
+      const prefijo = tipoEntregaModal === 'domicilio' ? 'Domicilio: ' : 'Recoger: ';
       state.mesas.unshift({
         id,
-        nombre: 'Llevar: ' + cliente,
+        nombre: prefijo + cliente,
         pagado: false,
         llevar: true,
+        tipoEntrega: tipoEntregaModal,
         cliente,
         tel,
+        direccion,
         items: []
       });
       mesaActivaId = id;
@@ -495,7 +527,7 @@
       const nombre = nuevaMesaNombre.value.trim();
       if (!nombre) return;
       const id = 'm_' + Date.now();
-      state.mesas.push({ id, nombre, pagado: false, llevar: false, cliente: '', tel: '', items: [] });
+      state.mesas.push({ id, nombre, pagado: false, llevar: false, tipoEntrega: 'recoger', cliente: '', tel: '', direccion: '', items: [] });
       nuevaMesaNombre.value = '';
       mesaActivaId = id;
       save();
@@ -542,6 +574,8 @@
           hora: ahora.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
           mesa: m.nombre,
           llevar: Boolean(m.llevar),
+          tipoEntrega: m.tipoEntrega || 'recoger',
+          direccion: m.direccion || '',
           total,
           items: m.items.map(i => `${i.nombre} (${money(i.precio)})`)
         });
@@ -551,8 +585,10 @@
         m.items = [];
         m.pagado = false;
         m.llevar = false;
+        m.tipoEntrega = 'recoger';
         m.cliente = '';
         m.tel = '';
+        m.direccion = '';
       } else {
         state.mesas = state.mesas.filter(x => x.id !== m.id);
         mesaActivaId = null;
@@ -574,6 +610,15 @@
       const m = mesaActual();
       if (!m) return;
       m.llevar = chkLlevar.checked;
+      if (m.llevar && !m.tipoEntrega) m.tipoEntrega = 'recoger';
+      save();
+    }
+
+    function cambiarTipoEntregaMesa() {
+      const m = mesaActual();
+      if (!m) return;
+      m.tipoEntrega = selTipoEntrega.value === 'domicilio' ? 'domicilio' : 'recoger';
+      if (m.tipoEntrega !== 'domicilio') m.direccion = '';
       save();
     }
 
@@ -582,6 +627,7 @@
       if (!m) return;
       m.cliente = cliNombre.value;
       m.tel = cliTel.value;
+      m.direccion = cliDir.value;
       docRef.update({ mesas: state.mesas }).catch(() => docRef.set(state).catch(console.error));
     }
 
@@ -589,7 +635,10 @@
       const m = mesaActual();
       if (!m) return mostrarToast('Selecciona una mesa primero');
       const itemId = Date.now() + Math.random();
-      if (llevaItem) m.llevar = true;
+      if (llevaItem) {
+        m.llevar = true;
+        if (!m.tipoEntrega) m.tipoEntrega = 'recoger';
+      }
       m.items.push({ id: itemId, nombre, precio, esBebida, detalle, llevar: llevaItem, enviado: false, listo: false });
       if (!esBebida && nombre.toLowerCase().includes('arepa')) {
         state.stockArepas = Math.max(0, state.stockArepas - 1);
@@ -702,8 +751,10 @@
           mesaId: m.id,
           mesaNombre: m.nombre,
           llevar: esLlevarItem,
+          tipoEntrega: m.tipoEntrega || 'recoger',
           cliente: m.cliente || '',
           tel: m.tel || '',
+          direccion: m.direccion || '',
           cocinero,
           listo: false,
           items: [{ nombre: item.nombre, detalle: item.detalle }]
@@ -755,8 +806,11 @@
       if (!m || !m.tel) return mostrarToast('Esta orden no tiene número de WhatsApp');
       const telLimpio = String(m.tel).replace(/\D/g, '');
       if (!telLimpio) return mostrarToast('Número de WhatsApp inválido');
-      const msg = encodeURIComponent(`Hola ${m.cliente || ''}, tu pedido en Mazao ya está listo para recoger.`);
-      window.open(`https://wa.me/${telLimpio}?text=${msg}`, '_blank');
+      const esDom = m.tipoEntrega === 'domicilio';
+      const texto = esDom
+        ? `Hola ${m.cliente || ''}, tu pedido en Mazao ya está listo y va en camino a: ${m.direccion || 'tu dirección'}.`
+        : `Hola ${m.cliente || ''}, tu pedido en Mazao ya está listo para recoger.`;
+      window.open(`https://wa.me/${telLimpio}?text=${encodeURIComponent(texto)}`, '_blank');
     }
 
     function reportarDana() {
@@ -788,12 +842,14 @@
       const total = items.reduce((a, b) => a + Number(b.precio || 0), 0);
       const listosCount = items.filter(i => i.listo).length;
       const clases = `card ${esExtra ? 'extra-card ' : ''}${m.pagado ? 'verde' : 'rojo'}`;
+      const etiquetaEntrega = m.llevar ? (m.tipoEntrega === 'domicilio' ? 'Domicilio' : 'Para recoger') : 'Mesa';
       return `<div class="${clases}" onclick="seleccionarMesa('${m.id}')">
         <strong style="font-size:15px;">${m.nombre}</strong>
         <div class="mesa-status">
           <span class="dot ${m.pagado ? 'verde' : 'rojo'}"></span>
-          ${m.llevar ? 'Para llevar' : 'Mesa'} · ${m.pagado ? 'Pagado' : 'Pendiente'}
+          ${etiquetaEntrega} · ${m.pagado ? 'Pagado' : 'Pendiente'}
         </div>
+        ${(m.llevar && m.tipoEntrega === 'domicilio' && m.direccion) ? `<div style="font-size:11px; color:#7dd3fc; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${m.direccion}</div>` : ''}
         ${listosCount > 0 ? `<div class="pill-listo">${listosCount} listo(s)</div>` : ''}
         <strong style="display:block; margin-top:6px; font-size:16px; color:#fbbf24;">${money(total)}</strong>
       </div>`;
@@ -821,6 +877,7 @@
         const items = m.items || [];
         const total = items.reduce((a, b) => a + Number(b.precio || 0), 0);
         const bloqueoCobro = total > 0 && !m.pagado;
+        const tipoEntrega = m.tipoEntrega === 'domicilio' ? 'domicilio' : 'recoger';
 
         tituloMesa.textContent = m.nombre;
         btnPago.textContent = m.pagado ? 'PAGADO (Verde)' : 'NO PAGADO (Rojo)';
@@ -830,9 +887,13 @@
         btnCerrarMesa.title = bloqueoCobro ? 'Marca como PAGADO antes de cerrar' : 'Cerrar y cobrar';
 
         chkLlevar.checked = Boolean(m.llevar);
+        selTipoEntrega.style.display = m.llevar ? 'inline-block' : 'none';
+        selTipoEntrega.value = tipoEntrega;
         cliNombre.style.display = cliTel.style.display = m.llevar ? 'inline-block' : 'none';
+        cliDir.style.display = (m.llevar && tipoEntrega === 'domicilio') ? 'block' : 'none';
         if (document.activeElement !== cliNombre) cliNombre.value = m.cliente || '';
         if (document.activeElement !== cliTel) cliTel.value = m.tel || '';
+        if (document.activeElement !== cliDir) cliDir.value = m.direccion || '';
         btnWhatsAppMesa.style.display = (m.llevar && m.tel) ? 'inline-block' : 'none';
         itemsMesa.innerHTML = items.map(i => `
           <li class="item-row">
@@ -851,12 +912,15 @@
         totalMesa.textContent = 'Total: ' + money(total);
       }
 
-      const renderCol = (n) => state.ordenes.filter(o => !o.listo && o.cocinero === n).map(o => `
+      const renderCol = (n) => state.ordenes.filter(o => !o.listo && o.cocinero === n).map(o => {
+        const esDom = o.tipoEntrega === 'domicilio';
+        return `
         <div class="card rojo" style="margin-bottom:10px; cursor:default;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
             <strong style="font-size:16px;">${o.mesaNombre}</strong>
-            ${o.llevar ? `<span class="badge" style="background:#0284c7;">LLEVAR</span>` : ''}
+            ${o.llevar ? `<span class="badge" style="background:${esDom ? '#7c3aed' : '#0284c7'};">${esDom ? 'DOMICILIO' : 'RECOGER'}</span>` : ''}
           </div>
+          ${(o.llevar && esDom && o.direccion) ? `<div style="font-size:12px; color:#c4b5fd; margin-bottom:6px;">Dir: ${o.direccion}</div>` : ''}
           <ul>${(o.items || []).map(i => `
             <li class="item-row" style="justify-content:flex-start;">
               <div class="item-icon">${obtenerIconoProducto(i.nombre)}</div>
@@ -869,7 +933,8 @@
             <button onclick="marcarListo(${o.id})" style="background:#16a34a; padding:12px;">Confirmar: Pedido listo</button>
             <button onclick="cancelarPedidoCocina(${o.id})" style="background:#7f1d1d; padding:12px;">Cancelar</button>
           </div>
-        </div>`).join('') || '<small style="color:var(--muted);">Sin pedidos pendientes</small>';
+        </div>`;
+      }).join('') || '<small style="color:var(--muted);">Sin pedidos pendientes</small>';
 
       colCocinero1.innerHTML = renderCol(1);
       colCocinero2.innerHTML = renderCol(2);
@@ -883,8 +948,9 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
               <strong>${v.mesa}</strong>
-              ${v.llevar ? '<span class="badge" style="background:#0284c7;">Llevar</span>' : ''}
+              ${v.llevar ? `<span class="badge" style="background:${v.tipoEntrega === 'domicilio' ? '#7c3aed' : '#0284c7'};">${v.tipoEntrega === 'domicilio' ? 'Domicilio' : 'Recoger'}</span>` : ''}
               <div style="font-size:12px; color:var(--muted); margin-top:2px;">${v.fecha} · ${v.hora}</div>
+              ${v.direccion ? `<div style="font-size:12px; color:#c4b5fd; margin-top:2px;">Dir: ${v.direccion}</div>` : ''}
             </div>
             <strong style="color:#4ade80; font-size:17px;">${money(v.total)}</strong>
           </div>
