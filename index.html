@@ -28,23 +28,25 @@
     .fab { position:fixed; right:16px; bottom:16px; background:var(--warn); color:#000; border-radius:999px; padding:14px 18px; box-shadow:0 6px 20px rgba(0,0,0,.5); z-index:30; font-weight:700; display:flex; align-items:center; gap:6px; }
     .modal { position:fixed; inset:0; background:rgba(0,0,0,.78); display:none; align-items:center; justify-content:center; padding:16px; z-index:40; }
     .modal.open { display:flex; }
+    .modal-top { z-index:55; }
     .box { background:var(--card); padding:18px; border-radius:16px; max-width:460px; width:100%; max-height:88vh; overflow:auto; border:1px solid #334155; }
+    .box-mesa { max-width:680px; }
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:8px 0; }
     .badge { font-size:12px; padding:3px 9px; border-radius:999px; background:#334155; margin-left:6px; font-weight:600; }
     .banner-alerta { background:#7f1d1d; color:#fecaca; padding:10px 12px; margin:10px 12px 0; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
-    .toast { position:fixed; left:16px; bottom:16px; background:#1d4ed8; color:#fff; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:50; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+    .toast { position:fixed; left:16px; bottom:16px; background:#1d4ed8; color:#fff; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:70; box-shadow:0 4px 14px rgba(0,0,0,.4); }
     .toast.show { opacity:1; }
     input { padding:10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:14px; }
-    ul { padding-left:0; list-style:none; margin:12px 0; }
+    ul { padding-left:0; list-style:none; margin:10px 0; }
     .item-row { background:#0f172a; border:1px solid #1e293b; border-radius:10px; padding:8px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .item-left { display:flex; align-items:center; gap:8px; }
     .item-icon { width:28px; height:28px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:#1e293b; border-radius:7px; padding:3px; }
-    .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(135px,1fr)); gap:10px; }
-    .btn-menu { background:var(--card); border:1px solid #334155; border-radius:14px; padding:12px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:6px; min-height:112px; }
+    .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(122px,1fr)); gap:8px; }
+    .btn-menu { background:#0f172a; border:1px solid #334155; border-radius:14px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:5px; min-height:102px; }
     .btn-menu:hover { background:var(--card-hover); border-color:#475569; }
-    .btn-menu svg { width:44px; height:44px; display:block; }
-    .btn-menu .p-name { font-size:13px; font-weight:700; line-height:1.2; color:var(--txt); }
-    .btn-menu .p-price { font-size:12px; font-weight:700; color:#fbbf24; background:#451a03; padding:2px 8px; border-radius:999px; }
+    .btn-menu svg { width:40px; height:40px; display:block; }
+    .btn-menu .p-name { font-size:12px; font-weight:700; line-height:1.2; color:var(--txt); }
+    .btn-menu .p-price { font-size:11px; font-weight:700; color:#fbbf24; background:#451a03; padding:2px 7px; border-radius:999px; }
     .section-title { margin:14px 12px 4px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; display:flex; align-items:center; justify-content:space-between; }
     .btn-si { background:#16a34a; min-width:56px; }
     .btn-no { background:#dc2626; min-width:56px; }
@@ -57,6 +59,8 @@
     .resumen-box { background:#020617; border:1px solid #1e293b; border-radius:14px; padding:14px; margin:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
     .cocina-acciones { display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:8px; }
     .pill-listo { display:inline-block; margin-top:6px; font-size:11px; font-weight:700; background:#14532d; color:#86efac; padding:2px 8px; border-radius:999px; }
+    .checks-arepa { display:flex; flex-wrap:wrap; gap:12px; }
+    .checks-arepa label { display:flex; align-items:center; gap:6px; cursor:pointer; font-size:14px; }
   </style>
 </head>
 <body>
@@ -104,13 +108,17 @@
       <span>Mesas principales (1–6)</span>
     </div>
     <div class="grid" id="listaMesas"></div>
+  </main>
 
-    <section id="panelMesa" style="display:none; padding:14px; background:#111827; margin:12px; border-radius:16px; border:1px solid #1e293b;">
-      <div class="row" style="flex-wrap:wrap;">
-        <h3 id="tituloMesa" style="margin:0; font-size:19px;"></h3>
+  <!-- MODAL RÁPIDO DE MESA (SIN SCROLL AL FONDO) -->
+  <div class="modal" id="modalMesa" onclick="if(event.target===this)cerrarModalMesa()">
+    <div class="box box-mesa">
+      <div class="row" style="flex-wrap:wrap; margin-top:0;">
+        <h3 id="tituloMesa" style="margin:0; font-size:20px;"></h3>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button id="btnPago" onclick="togglePago()"></button>
           <button id="btnCerrarMesa" onclick="limpiarMesa()" style="background:#475569;">Cerrar y cobrar</button>
+          <button onclick="cerrarModalMesa()" style="background:#1e293b; border:1px solid #475569;">✕</button>
         </div>
       </div>
 
@@ -122,24 +130,24 @@
         <input id="cliTel" placeholder="WhatsApp (ej. 573001234567)" style="display:none; flex:1; min-width:150px;" oninput="guardarDatosLlevar()" />
       </div>
 
-      <div class="section-title" style="margin-left:0;">Comida</div>
-      <div class="menu-grid" id="gridComida"></div>
-
-      <div class="section-title" style="margin-left:0;">Bebidas</div>
-      <div class="menu-grid" id="gridBebidas"></div>
-
-      <div class="section-title" style="margin-left:0;">Pedido de esta mesa</div>
+      <div class="section-title" style="margin-left:0;">Pedido actual de la mesa</div>
       <ul id="itemsMesa"></ul>
 
-      <div class="row" style="margin-top:12px; border-top:1px solid #1e293b; padding-top:12px; flex-wrap:wrap;">
+      <div class="row" style="margin-top:8px; padding:10px; background:#020617; border-radius:12px; border:1px solid #1e293b; flex-wrap:wrap;">
         <strong id="totalMesa" style="font-size:20px; color:#fbbf24;">Total: $0</strong>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button id="btnWhatsAppMesa" onclick="enviarWhatsAppListo(mesaActivaId)" style="display:none; background:#16a34a; padding:12px 14px; font-size:14px;">Avisar WhatsApp</button>
-          <button onclick="enviarCocina()" style="background:#2563eb; padding:12px 18px; font-size:15px;">Enviar a cocina</button>
+          <button id="btnWhatsAppMesa" onclick="enviarWhatsAppListo(mesaActivaId)" style="display:none; background:#16a34a; padding:10px 14px; font-size:14px;">Avisar WhatsApp</button>
+          <button onclick="enviarCocina()" style="background:#2563eb; padding:10px 16px; font-size:14px;">Enviar a cocina</button>
         </div>
       </div>
-    </section>
-  </main>
+
+      <div class="section-title" style="margin-left:0;">Agregar comida</div>
+      <div class="menu-grid" id="gridComida"></div>
+
+      <div class="section-title" style="margin-left:0;">Agregar bebidas</div>
+      <div class="menu-grid" id="gridBebidas"></div>
+    </div>
+  </div>
 
   <!-- VISTA COCINA -->
   <main id="vistaCocina" style="display:none;">
@@ -189,20 +197,22 @@
   </div>
 
   <!-- MODAL AREPA -->
-  <div class="modal" id="modalArepa">
+  <div class="modal modal-top" id="modalArepa">
     <div class="box">
       <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
         <div id="arepaModalIcon" style="width:42px; height:42px;"></div>
         <h3 id="arepaTitulo" style="margin:0;"></h3>
       </div>
-      <div class="row" style="flex-wrap:wrap; background:#0f172a; padding:8px; border-radius:10px;">
+      <div class="row" style="flex-wrap:wrap; background:#0f172a; padding:10px; border-radius:10px;">
         <div style="display:flex; gap:6px;">
           <button onclick="setTodos(true)" style="background:#16a34a;">Todo: SÍ</button>
           <button onclick="setTodos(false)" style="background:#dc2626;">Todo: NO</button>
         </div>
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-          <input type="checkbox" id="chkTostada" style="width:16px; height:16px;" /> <strong>Tostada</strong>
-        </label>
+        <div class="checks-arepa">
+          <label><input type="checkbox" id="chkTostada" style="width:16px; height:16px;" /> <strong>Tostada</strong></label>
+          <label><input type="checkbox" id="chkArepaLlevar" style="width:16px; height:16px;" /> <strong>Para llevar</strong></label>
+          <label><input type="checkbox" id="chkPocaSalsa" style="width:16px; height:16px;" /> <strong>Poca salsa</strong></label>
+        </div>
       </div>
       <div id="divCarneDisp" style="display:none; margin:10px 0;">
         <input id="txtCarneDisp" placeholder="Carne a disponibilidad (ej. res / mixta)" style="width:100%;" />
@@ -439,6 +449,7 @@
       tabMeseros.classList.toggle('btn-active', v === 'meseros');
       tabCocina.classList.toggle('btn-active', v === 'cocina');
       tabVentas.classList.toggle('btn-active', v === 'ventas');
+      if (v !== 'meseros') cerrarModalMesa();
       render();
     }
 
@@ -476,6 +487,7 @@
       mesaActivaId = id;
       cerrarModal('modalLlevar');
       save();
+      abrirModal('modalMesa');
       mostrarToast('Agrega los productos para ' + cliente);
     }
 
@@ -487,11 +499,17 @@
       nuevaMesaNombre.value = '';
       mesaActivaId = id;
       save();
+      abrirModal('modalMesa');
     }
 
     function seleccionarMesa(id) {
       mesaActivaId = id;
       render();
+      abrirModal('modalMesa');
+    }
+
+    function cerrarModalMesa() {
+      cerrarModal('modalMesa');
     }
 
     function togglePago() {
@@ -538,6 +556,7 @@
       } else {
         state.mesas = state.mesas.filter(x => x.id !== m.id);
         mesaActivaId = null;
+        cerrarModalMesa();
       }
       save();
       if (total > 0) mostrarToast(`Venta registrada: ${money(total)}`);
@@ -566,15 +585,17 @@
       docRef.update({ mesas: state.mesas }).catch(() => docRef.set(state).catch(console.error));
     }
 
-    function addItem(nombre, precio, esBebida = false, detalle = '') {
+    function addItem(nombre, precio, esBebida = false, detalle = '', llevaItem = false) {
       const m = mesaActual();
       if (!m) return mostrarToast('Selecciona una mesa primero');
       const itemId = Date.now() + Math.random();
-      m.items.push({ id: itemId, nombre, precio, esBebida, detalle, enviado: false, listo: false });
+      if (llevaItem) m.llevar = true;
+      m.items.push({ id: itemId, nombre, precio, esBebida, detalle, llevar: llevaItem, enviado: false, listo: false });
       if (!esBebida && nombre.toLowerCase().includes('arepa')) {
         state.stockArepas = Math.max(0, state.stockArepas - 1);
       }
       save();
+      mostrarToast(`Agregado: ${nombre}`);
     }
 
     function quitarItem(itemId) {
@@ -597,10 +618,13 @@
 
     function abrirArepa(nombre, precio, iconKey) {
       if (!mesaActual()) return mostrarToast('Selecciona una mesa primero');
+      const m = mesaActual();
       draftArepa = { nombre, precio, map: Object.fromEntries(INGREDIENTES.map(i => [i, true])) };
       arepaModalIcon.innerHTML = ICONOS[iconKey || 'arepa'];
       arepaTitulo.textContent = nombre;
       chkTostada.checked = false;
+      chkArepaLlevar.checked = Boolean(m && m.llevar);
+      chkPocaSalsa.checked = false;
       divCarneDisp.style.display = nombre.includes('especial') ? 'block' : 'none';
       txtCarneDisp.value = '';
       renderIngredientes();
@@ -638,11 +662,13 @@
       } else {
         partes.push('Con todo — SIN ' + excluidos.join(', '));
       }
+      if (chkPocaSalsa.checked) partes.push('POCA SALSA');
       if (chkTostada.checked) partes.push('TOSTADA');
+      if (chkArepaLlevar.checked) partes.push('PARA LLEVAR');
       if (draftArepa.nombre.includes('especial') && txtCarneDisp.value.trim()) {
         partes.push('Carne: ' + txtCarneDisp.value.trim());
       }
-      addItem(draftArepa.nombre, draftArepa.precio, false, partes.join(' | '));
+      addItem(draftArepa.nombre, draftArepa.precio, false, partes.join(' | '), chkArepaLlevar.checked);
       cerrarModal('modalArepa');
     }
 
@@ -669,11 +695,13 @@
         }
         state.contadorCocina++;
 
+        const esLlevarItem = Boolean(m.llevar || item.llevar);
+
         state.ordenes.push({
           id: ordenId,
           mesaId: m.id,
           mesaNombre: m.nombre,
-          llevar: m.llevar,
+          llevar: esLlevarItem,
           cliente: m.cliente || '',
           tel: m.tel || '',
           cocinero,
@@ -789,7 +817,6 @@
       listaMesas.innerHTML = mesasFijas.map(m => crearTarjetaMesa(m, false)).join('');
 
       const m = mesaActual();
-      panelMesa.style.display = m ? 'block' : 'none';
       if (m) {
         const items = m.items || [];
         const total = items.reduce((a, b) => a + Number(b.precio || 0), 0);
@@ -847,7 +874,6 @@
       colCocinero1.innerHTML = renderCol(1);
       colCocinero2.innerHTML = renderCol(2);
 
-      // Render Ventas del día
       const ventasArr = state.ventas || [];
       const totalDia = ventasArr.reduce((a, v) => a + Number(v.total || 0), 0);
       totalVentasDia.textContent = money(totalDia);
