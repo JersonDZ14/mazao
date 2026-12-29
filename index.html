@@ -1,12 +1,3 @@
-¡Listo! Ya quedó integrado el control de acceso por código de rol en el **`index.html` completo** de Mazao, usando tus códigos:
-
-* **Meseros (`0000`):** pestaña **Meseros**, pedidos para llevar/domicilio, agregar comida/bebidas y enviar a cocina. Sin acceso a **Ventas**, **Turno** ni **Reiniciar ventas**.
-* **Cocina (`1111`):** pestaña **Cocina**, confirmar listo, cancelar orden y activar sonido. Sin acceso a **Ventas**, **Turno** ni **Cerrar y cobrar**.
-* **Admin (`1379`):** acceso completo a **Meseros**, **Cocina**, **Ventas**, **Turno**, **Cerrar y cobrar** y **Reiniciar ventas**.
-
-En el encabezado agregué el botón **Rol / Bloquear** para cambiar de código en cualquier momento. Recuerda que este candado es para control en pantalla; para blindar Firestore ante accesos externos sigue aplicando reglas con Firebase Auth.
-
-```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1163,5 +1154,3 @@ En el encabezado agregué el botón **Rol / Bloquear** para cambiar de código e
   </script>
 </body>
 </html>
-
-```
