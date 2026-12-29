@@ -6,10 +6,11 @@
   <title>Mazao — Comandas</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
-    :root { --ok:#16a34a; --pend:#dc2626; --warn:#f59e0b; --bg:#0f172a; --card:#1e293b; --card-hover:#273549; --txt:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; }
+    :root { --ok:#16a34a; --pend:#dc2626; --warn:#f59e0b; --bg:#0f172a; --card:#1e293b; --card-hover:#273549; --txt:#f8fafc; --muted:#94a3b8; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); padding-bottom:90px; }
     header { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; padding:12px 14px; background:#020617; position:sticky; top:0; z-index:20; border-bottom:1px solid #1e293b; }
@@ -49,6 +50,10 @@
     .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
     .dot.rojo { background:var(--pend); }
     .dot.verde { background:var(--ok); }
+    .btn-llevar-top { background:#0284c7; display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 16px; font-size:15px; width:100%; border:1px solid #38bdf8; }
+    .venta-card { background:var(--card); border:1px solid #334155; border-left:4px solid #16a34a; border-radius:12px; padding:12px; margin-bottom:10px; }
+    .resumen-box { background:#020617; border:1px solid #1e293b; border-radius:14px; padding:14px; margin:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+    .cocina-acciones { display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:8px; }
   </style>
 </head>
 <body>
@@ -61,6 +66,7 @@
     <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <button id="tabMeseros" class="btn-active" onclick="setVista('meseros')">Meseros</button>
       <button id="tabCocina" onclick="setVista('cocina')">Cocina</button>
+      <button id="tabVentas" onclick="setVista('ventas')">Ventas</button>
       <button onclick="pedirStock()">Turno</button>
     </div>
   </header>
@@ -69,9 +75,16 @@
 
   <!-- VISTA MESEROS -->
   <main id="vistaMeseros">
-    <div style="padding:12px 12px 0; display:flex; gap:8px; flex-wrap:wrap;">
-      <input id="nuevaMesaNombre" placeholder="Nombre mesa / cliente / seña" style="flex:1; min-width:180px;" />
-      <button onclick="crearMesa()" style="background:#2563eb;">+ Nueva mesa</button>
+    <div style="padding:12px 12px 0; display:flex; flex-direction:column; gap:8px;">
+      <button class="btn-llevar-top" onclick="abrirModalLlevar()">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        Nuevo pedido PARA LLEVAR (WhatsApp)
+      </button>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input id="nuevaMesaNombre" placeholder="Nombre mesa / cliente / seña" style="flex:1; min-width:180px;" />
+        <button onclick="crearMesa()" style="background:#2563eb;">+ Nueva mesa</button>
+      </div>
     </div>
 
     <div class="grid" id="listaMesas"></div>
@@ -81,7 +94,7 @@
         <h3 id="tituloMesa" style="margin:0; font-size:19px;"></h3>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button id="btnPago" onclick="togglePago()"></button>
-          <button onclick="limpiarMesa()" style="background:#475569;">Cerrar mesa</button>
+          <button onclick="limpiarMesa()" style="background:#475569;">Cerrar y cobrar</button>
         </div>
       </div>
 
@@ -112,7 +125,7 @@
   <!-- VISTA COCINA -->
   <main id="vistaCocina" style="display:none;">
     <div style="padding:12px 12px 0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-      <small style="color:var(--muted);">Reparto automático entre Cocinero 1 y Cocinero 2</small>
+      <small style="color:var(--muted);">1 tarjeta por producto · Reparto automático entre Cocinero 1 y 2</small>
       <button onclick="activarSonido()" id="btnSonido">Activar sonido</button>
     </div>
     <div class="cocina-cols">
@@ -121,11 +134,40 @@
     </div>
   </main>
 
+  <!-- VISTA VENTAS DEL DÍA -->
+  <main id="vistaVentas" style="display:none;">
+    <div class="resumen-box">
+      <div>
+        <small style="color:var(--muted); display:block;">Total vendido hoy</small>
+        <strong id="totalVentasDia" style="font-size:26px; color:#4ade80;">$0</strong>
+        <small id="cantidadVentasDia" style="color:var(--muted); display:block; margin-top:2px;">0 cuentas cerradas</small>
+      </div>
+      <button onclick="limpiarVentas()" style="background:#7f1d1d;">Reiniciar ventas</button>
+    </div>
+    <div style="padding:0 12px;" id="listaVentas"></div>
+  </main>
+
   <button class="fab" onclick="abrirModal('modalAlerta')">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     Alerta
   </button>
   <div class="toast" id="toast"></div>
+
+  <!-- MODAL NUEVO PARA LLEVAR -->
+  <div class="modal" id="modalLlevar">
+    <div class="box">
+      <h3 style="margin-top:0;">Nuevo pedido Para Llevar</h3>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">Cuando cocina marque el pedido como listo, se abrirá WhatsApp para avisar al cliente.</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <input id="modLlevarNombre" placeholder="Nombre del cliente (ej. Carlos)" />
+        <input id="modLlevarTel" placeholder="WhatsApp con indicativo (ej. 573001234567)" />
+      </div>
+      <div class="row" style="margin-top:14px;">
+        <button onclick="cerrarModal('modalLlevar')">Cancelar</button>
+        <button onclick="crearPedidoLlevar()" style="background:#0284c7; padding:12px 18px;">Crear pedido</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL AREPA -->
   <div class="modal" id="modalArepa">
@@ -184,7 +226,6 @@
     const db = firebase.firestore();
     const docRef = db.collection('mazao').doc('estado_actual');
 
-    // Iconos vectoriales SVG integrados para cada producto
     const ICONOS = {
       arepa: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
         <ellipse cx="32" cy="36" rx="26" ry="18" fill="#f59e0b" stroke="#fde68a" stroke-width="2.5"/>
@@ -278,7 +319,8 @@
         id: 'm' + n, nombre: 'Mesa ' + n, pagado: false, llevar: false, cliente: '', tel: '', items: []
       })),
       ordenes: [],
-      alertas: []
+      alertas: [],
+      ventas: []
     };
 
     let state = clonar(estadoInicial);
@@ -308,7 +350,7 @@
       toast.textContent = msg;
       toast.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
     }
 
     docRef.onSnapshot((snap) => {
@@ -326,7 +368,8 @@
           contadorCocina: Number(nuevo.contadorCocina || 0),
           mesas: Array.isArray(nuevo.mesas) ? nuevo.mesas : clonar(estadoInicial.mesas),
           ordenes: Array.isArray(nuevo.ordenes) ? nuevo.ordenes : [],
-          alertas: Array.isArray(nuevo.alertas) ? nuevo.alertas : []
+          alertas: Array.isArray(nuevo.alertas) ? nuevo.alertas : [],
+          ventas: Array.isArray(nuevo.ventas) ? nuevo.ventas : []
         };
       } else {
         docRef.set(estadoInicial).catch(console.error);
@@ -372,8 +415,10 @@
     function setVista(v) {
       vistaMeseros.style.display = v === 'meseros' ? 'block' : 'none';
       vistaCocina.style.display = v === 'cocina' ? 'block' : 'none';
+      vistaVentas.style.display = v === 'ventas' ? 'block' : 'none';
       tabMeseros.classList.toggle('btn-active', v === 'meseros');
       tabCocina.classList.toggle('btn-active', v === 'cocina');
+      tabVentas.classList.toggle('btn-active', v === 'ventas');
       render();
     }
 
@@ -386,6 +431,32 @@
         save();
         mostrarToast('Inventario actualizado: ' + state.stockArepas);
       }
+    }
+
+    function abrirModalLlevar() {
+      modLlevarNombre.value = '';
+      modLlevarTel.value = '';
+      abrirModal('modalLlevar');
+    }
+
+    function crearPedidoLlevar() {
+      const cliente = modLlevarNombre.value.trim();
+      const tel = modLlevarTel.value.trim();
+      if (!cliente) return mostrarToast('Escribe el nombre del cliente');
+      const id = 'll_' + Date.now();
+      state.mesas.unshift({
+        id,
+        nombre: 'Llevar: ' + cliente,
+        pagado: false,
+        llevar: true,
+        cliente,
+        tel,
+        items: []
+      });
+      mesaActivaId = id;
+      cerrarModal('modalLlevar');
+      save();
+      mostrarToast('Agrega los productos para ' + cliente);
     }
 
     function crearMesa() {
@@ -413,13 +484,46 @@
     function limpiarMesa() {
       const m = mesaActual();
       if (!m) return;
-      if (!confirm(`¿Cerrar y vaciar "${m.nombre}"?`)) return;
-      m.items = [];
-      m.pagado = false;
-      m.llevar = false;
-      m.cliente = '';
-      m.tel = '';
+      const total = (m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0);
+      const msg = total > 0
+        ? `¿Cerrar "${m.nombre}" y registrar venta por ${money(total)}?`
+        : `¿Cerrar y vaciar "${m.nombre}"?`;
+      if (!confirm(msg)) return;
+
+      if (total > 0) {
+        const ahora = new Date();
+        state.ventas.unshift({
+          id: Date.now(),
+          fecha: ahora.toLocaleDateString('es-CO'),
+          hora: ahora.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
+          mesa: m.nombre,
+          llevar: Boolean(m.llevar),
+          total,
+          items: m.items.map(i => `${i.nombre} (${money(i.precio)})`)
+        });
+      }
+
+      const esMesaFija = /^m[1-6]$/.test(m.id);
+      if (esMesaFija) {
+        m.items = [];
+        m.pagado = false;
+        m.llevar = false;
+        m.cliente = '';
+        m.tel = '';
+      } else {
+        state.mesas = state.mesas.filter(x => x.id !== m.id);
+        mesaActivaId = null;
+      }
       save();
+      if (total > 0) mostrarToast(`Venta registrada: ${money(total)}`);
+    }
+
+    function limpiarVentas() {
+      if (!state.ventas.length) return;
+      if (!confirm('¿Seguro que quieres borrar el historial de ventas del día?')) return;
+      state.ventas = [];
+      save();
+      mostrarToast('Historial de ventas reiniciado');
     }
 
     function toggleLlevar() {
@@ -440,7 +544,8 @@
     function addItem(nombre, precio, esBebida = false, detalle = '') {
       const m = mesaActual();
       if (!m) return mostrarToast('Selecciona una mesa primero');
-      m.items.push({ id: Date.now() + Math.random(), nombre, precio, esBebida, detalle, enviado: false });
+      const itemId = Date.now() + Math.random();
+      m.items.push({ id: itemId, nombre, precio, esBebida, detalle, enviado: false });
       if (!esBebida && nombre.toLowerCase().includes('arepa')) {
         state.stockArepas = Math.max(0, state.stockArepas - 1);
       }
@@ -453,11 +558,16 @@
       const idx = m.items.findIndex(i => i.id === itemId);
       if (idx === -1) return;
       const it = m.items[idx];
+      if (!confirm(`¿Borrar "${it.nombre}" de ${m.nombre}?`)) return;
       if (!it.esBebida && it.nombre.toLowerCase().includes('arepa')) {
         state.stockArepas += 1;
       }
+      if (it.ordenId) {
+        state.ordenes = state.ordenes.filter(o => o.id !== it.ordenId);
+      }
       m.items.splice(idx, 1);
       save();
+      mostrarToast('Producto eliminado');
     }
 
     function abrirArepa(nombre, precio, iconKey) {
@@ -516,25 +626,51 @@
       if (!m) return;
       const nuevos = m.items.filter(i => !i.esBebida && !i.enviado);
       if (!nuevos.length) return mostrarToast('No hay comida nueva por enviar');
-      nuevos.forEach(i => i.enviado = true);
 
-      const activas = state.ordenes.filter(o => !o.listo).length;
-      const cocinero = activas === 0 ? 1 : ((state.contadorCocina % 2) + 1);
-      state.contadorCocina++;
+      const baseId = Date.now();
+      nuevos.forEach((item, idx) => {
+        const ordenId = baseId + idx;
+        item.enviado = true;
+        item.ordenId = ordenId;
+        const cocinero = (state.contadorCocina % 2) + 1;
+        state.contadorCocina++;
 
-      state.ordenes.push({
-        id: Date.now(),
-        mesaId: m.id,
-        mesaNombre: m.nombre,
-        llevar: m.llevar,
-        cliente: m.cliente || '',
-        tel: m.tel || '',
-        cocinero,
-        listo: false,
-        items: nuevos.map(i => ({ nombre: i.nombre, detalle: i.detalle }))
+        state.ordenes.push({
+          id: ordenId,
+          mesaId: m.id,
+          mesaNombre: m.nombre,
+          llevar: m.llevar,
+          cliente: m.cliente || '',
+          tel: m.tel || '',
+          cocinero,
+          listo: false,
+          items: [{ nombre: item.nombre, detalle: item.detalle }]
+        });
       });
+
       save();
-      mostrarToast(`Enviado a Cocinero ${cocinero}`);
+      mostrarToast(`${nuevos.length} producto(s) enviado(s) uno por uno`);
+    }
+
+    function cancelarPedidoCocina(id) {
+      const idx = state.ordenes.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const o = state.ordenes[idx];
+      const prodNombre = (o.items && o.items[0]) ? o.items[0].nombre : 'pedido';
+      if (!confirm(`¿Cancelar y borrar "${prodNombre}" de ${o.mesaNombre}?`)) return;
+
+      if (prodNombre.toLowerCase().includes('arepa')) {
+        state.stockArepas += 1;
+      }
+
+      const mesa = state.mesas.find(m => m.id === o.mesaId);
+      if (mesa && Array.isArray(mesa.items)) {
+        mesa.items = mesa.items.filter(it => it.ordenId !== id);
+      }
+
+      state.ordenes.splice(idx, 1);
+      save();
+      mostrarToast('Pedido cancelado');
     }
 
     function marcarListo(id) {
@@ -544,7 +680,8 @@
       if (o.llevar && o.tel) {
         const telLimpio = String(o.tel).replace(/\D/g, '');
         if (telLimpio) {
-          const msg = encodeURIComponent(`Hola ${o.cliente || ''}, tu pedido en Mazao ya está listo para recoger.`);
+          const prod = (o.items && o.items[0]) ? o.items[0].nombre : 'tu pedido';
+          const msg = encodeURIComponent(`Hola ${o.cliente || ''}, ${prod} de tu pedido en Mazao ya está listo para recoger.`);
           window.open(`https://wa.me/${telLimpio}?text=${msg}`, '_blank');
         }
       }
@@ -615,16 +752,16 @@
                 ${i.detalle ? `<div style="font-size:12px; color:var(--muted);">${i.detalle}</div>` : ''}
               </div>
             </div>
-            <button onclick="quitarItem(${i.id})" style="background:#334155; padding:4px 8px; font-size:12px;">✕</button>
+            <button onclick="quitarItem(${i.id})" style="background:#7f1d1d; padding:5px 9px; font-size:12px;" title="Borrar producto">Borrar</button>
           </li>`).join('') || '<li style="color:var(--muted); font-size:13px;">Aún no has agregado productos a esta mesa.</li>';
         totalMesa.textContent = 'Total: ' + money((m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0));
       }
 
       const renderCol = (n) => state.ordenes.filter(o => !o.listo && o.cocinero === n).map(o => `
         <div class="card rojo" style="margin-bottom:10px; cursor:default;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
             <strong style="font-size:16px;">${o.mesaNombre}</strong>
-            ${o.llevar ? `<span class="badge" style="background:#1d4ed8;">LLEVAR: ${o.cliente || ''}</span>` : ''}
+            ${o.llevar ? `<span class="badge" style="background:#0284c7;">LLEVAR</span>` : ''}
           </div>
           <ul>${(o.items || []).map(i => `
             <li class="item-row" style="justify-content:flex-start;">
@@ -634,11 +771,34 @@
                 ${i.detalle ? `<div style="font-size:12px; color:#fde047;">${i.detalle}</div>` : ''}
               </div>
             </li>`).join('')}</ul>
-          <button onclick="marcarListo(${o.id})" style="background:#16a34a; width:100%; padding:12px;">Confirmar: Pedido listo</button>
+          <div class="cocina-acciones">
+            <button onclick="marcarListo(${o.id})" style="background:#16a34a; padding:12px;">Confirmar: Pedido listo</button>
+            <button onclick="cancelarPedidoCocina(${o.id})" style="background:#7f1d1d; padding:12px;">Cancelar</button>
+          </div>
         </div>`).join('') || '<small style="color:var(--muted);">Sin pedidos pendientes</small>';
 
       colCocinero1.innerHTML = renderCol(1);
       colCocinero2.innerHTML = renderCol(2);
+
+      // Render Ventas del día
+      const ventasArr = state.ventas || [];
+      const totalDia = ventasArr.reduce((a, v) => a + Number(v.total || 0), 0);
+      totalVentasDia.textContent = money(totalDia);
+      cantidadVentasDia.textContent = `${ventasArr.length} ${ventasArr.length === 1 ? 'cuenta cerrada' : 'cuentas cerradas'}`;
+      listaVentas.innerHTML = ventasArr.map(v => `
+        <div class="venta-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <strong>${v.mesa}</strong>
+              ${v.llevar ? '<span class="badge" style="background:#0284c7;">Llevar</span>' : ''}
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">${v.fecha} · ${v.hora}</div>
+            </div>
+            <strong style="color:#4ade80; font-size:17px;">${money(v.total)}</strong>
+          </div>
+          <div style="font-size:12px; color:#cbd5e1; margin-top:6px;">
+            ${(v.items || []).join(' · ')}
+          </div>
+        </div>`).join('') || '<p style="color:var(--muted); text-align:center; padding:20px;">Aún no hay ventas cerradas hoy.</p>';
     }
 
     pintarMenus();
