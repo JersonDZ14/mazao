@@ -11,7 +11,7 @@
   <style>
     :root { --ok:#16a34a; --pend:#dc2626; --warn:#f59e0b; --bg:#0f172a; --card:#1e293b; --txt:#f8fafc; --muted:#94a3b8; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); padding-bottom:80px; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); padding-bottom:84px; }
     header { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; padding:12px; background:#020617; position:sticky; top:0; z-index:20; border-bottom:1px solid #1e293b; }
     button { cursor:pointer; border:0; border-radius:8px; padding:10px 12px; font-weight:600; font-size:14px; color:#fff; background:#334155; }
     button:active { transform:scale(0.97); }
@@ -29,6 +29,8 @@
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:8px 0; }
     .badge { font-size:12px; padding:3px 8px; border-radius:999px; background:#334155; margin-left:6px; }
     .banner-alerta { background:#7f1d1d; color:#fecaca; padding:10px 12px; margin:10px 12px 0; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .toast { position:fixed; left:16px; bottom:16px; background:#1d4ed8; color:#fff; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:50; }
+    .toast.show { opacity:1; }
     input { padding:9px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:14px; }
     ul { padding-left:18px; margin:8px 0; }
     li { margin:4px 0; font-size:14px; }
@@ -115,6 +117,7 @@
   </main>
 
   <button class="fab" onclick="abrirModal('modalAlerta')">! Alerta</button>
+  <div class="toast" id="toast"></div>
 
   <!-- MODAL AREPA -->
   <div class="modal" id="modalArepa">
@@ -151,23 +154,20 @@
     </div>
   </div>
 
-  <!-- FIREBASE SDK (Modo Compat para mayor simplicidad en 1 archivo) -->
+  <!-- FIREBASE SDK (Modo Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <script>
-    // =========================================================================
-    // PEGA AQUÍ TU CONFIGURACIÓN DE FIREBASE
-    // =========================================================================
     const firebaseConfig = {
-      apiKey: "PEGA_TU_API_KEY",
-      authDomain: "PEGA_TU_AUTH_DOMAIN",
-      projectId: "PEGA_TU_PROJECT_ID",
-      storageBucket: "PEGA_TU_STORAGE_BUCKET",
-      messagingSenderId: "PEGA_TU_MESSAGING_SENDER_ID",
-      appId: "PEGA_TU_APP_ID"
+      apiKey: "AIzaSyC5fjdUah8VoY1lQYJEgZyXzdjt8ElTWB8",
+      authDomain: "mazao-menu.firebaseapp.com",
+      projectId: "mazao-menu",
+      storageBucket: "mazao-menu.firebasestorage.app",
+      messagingSenderId: "732401709069",
+      appId: "1:732401709069:web:d69efc92ace8cc42d5e544",
+      measurementId: "G-NVZ2320KXD"
     };
-    // =========================================================================
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
@@ -179,6 +179,8 @@
       'Salsa rosada','Salsa tártara de la casa','Salsa piña'
     ];
 
+    function clonar(obj) { return JSON.parse(JSON.stringify(obj)); }
+
     const estadoInicial = {
       stockArepas: 0,
       contadorCocina: 0,
@@ -189,13 +191,20 @@
       alertas: []
     };
 
-    let state = structuredClone(estadoInicial);
+    let state = clonar(estadoInicial);
     let mesaActivaId = null;
     let draftArepa = null;
     let sonidoActivo = false;
     let ultimaCantidadOrdenes = 0;
+    let toastTimer = null;
 
-    // Escucha en tiempo real desde Firebase Firestore
+    function mostrarToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
     docRef.onSnapshot((snap) => {
       syncBadge.textContent = 'En vivo';
       syncBadge.style.background = '#16a34a';
@@ -206,9 +215,15 @@
           reproducirBeep();
         }
         ultimaCantidadOrdenes = pendientesAhora;
-        state = { ...estadoInicial, ...nuevo };
+        state = {
+          stockArepas: Number(nuevo.stockArepas || 0),
+          contadorCocina: Number(nuevo.contadorCocina || 0),
+          mesas: Array.isArray(nuevo.mesas) ? nuevo.mesas : clonar(estadoInicial.mesas),
+          ordenes: Array.isArray(nuevo.ordenes) ? nuevo.ordenes : [],
+          alertas: Array.isArray(nuevo.alertas) ? nuevo.alertas : []
+        };
       } else {
-        docRef.set(estadoInicial);
+        docRef.set(estadoInicial).catch(console.error);
       }
       render();
     }, (err) => {
@@ -219,7 +234,10 @@
 
     function save() {
       render();
-      docRef.set(state).catch(console.error);
+      docRef.set(state).catch((err) => {
+        console.error(err);
+        mostrarToast('Error al sincronizar con Firebase');
+      });
     }
 
     function activarSonido() {
@@ -231,13 +249,14 @@
 
     function reproducirBeep() {
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
         const osc = ctx.createOscillator();
         osc.type = 'sine';
         osc.frequency.value = 880;
         osc.connect(ctx.destination);
         osc.start();
-        setTimeout(() => osc.stop(), 180);
+        setTimeout(() => { osc.stop(); ctx.close(); }, 200);
       } catch (e) {}
     }
 
@@ -257,8 +276,9 @@
       if (val === null) return;
       const num = Number(val);
       if (!Number.isNaN(num) && num >= 0) {
-        state.stockArepas = num;
+        state.stockArepas = Math.floor(num);
         save();
+        mostrarToast('Inventario actualizado: ' + state.stockArepas);
       }
     }
 
@@ -308,12 +328,12 @@
       if (!m) return;
       m.cliente = cliNombre.value;
       m.tel = cliTel.value;
-      docRef.set(state).catch(console.error);
+      docRef.update({ mesas: state.mesas }).catch(() => docRef.set(state).catch(console.error));
     }
 
     function addItem(nombre, precio, esBebida = false, detalle = '') {
       const m = mesaActual();
-      if (!m) return alert('Primero selecciona una mesa.');
+      if (!m) return mostrarToast('Selecciona una mesa primero');
       m.items.push({ id: Date.now() + Math.random(), nombre, precio, esBebida, detalle, enviado: false });
       if (!esBebida && nombre.toLowerCase().includes('arepa')) {
         state.stockArepas = Math.max(0, state.stockArepas - 1);
@@ -335,7 +355,7 @@
     }
 
     function abrirArepa(nombre, precio) {
-      if (!mesaActual()) return alert('Primero selecciona una mesa.');
+      if (!mesaActual()) return mostrarToast('Selecciona una mesa primero');
       draftArepa = { nombre, precio, map: Object.fromEntries(INGREDIENTES.map(i => [i, true])) };
       arepaTitulo.textContent = nombre;
       chkTostada.checked = false;
@@ -388,7 +408,7 @@
       const m = mesaActual();
       if (!m) return;
       const nuevos = m.items.filter(i => !i.esBebida && !i.enviado);
-      if (!nuevos.length) return alert('No hay productos nuevos de comida por enviar a cocina.');
+      if (!nuevos.length) return mostrarToast('No hay comida nueva por enviar');
       nuevos.forEach(i => i.enviado = true);
 
       const activas = state.ordenes.filter(o => !o.listo).length;
@@ -407,7 +427,7 @@
         items: nuevos.map(i => ({ nombre: i.nombre, detalle: i.detalle }))
       });
       save();
-      alert(`Pedido enviado al Cocinero ${cocinero}.`);
+      mostrarToast(`Enviado a Cocinero ${cocinero}`);
     }
 
     function marcarListo(id) {
@@ -415,9 +435,11 @@
       if (!o) return;
       o.listo = true;
       if (o.llevar && o.tel) {
-        const telLimpio = o.tel.replace(/\D/g, '');
-        const msg = encodeURIComponent(`Hola ${o.cliente || ''}, tu pedido en Mazao ya está listo para recoger.`);
-        window.open(`https://wa.me/${telLimpio}?text=${msg}`, '_blank');
+        const telLimpio = String(o.tel).replace(/\D/g, '');
+        if (telLimpio) {
+          const msg = encodeURIComponent(`Hola ${o.cliente || ''}, tu pedido en Mazao ya está listo para recoger.`);
+          window.open(`https://wa.me/${telLimpio}?text=${msg}`, '_blank');
+        }
       }
       save();
     }
@@ -456,7 +478,7 @@
         </div>`).join('');
 
       listaMesas.innerHTML = state.mesas.map(m => {
-        const total = m.items.reduce((a, b) => a + b.precio, 0);
+        const total = (m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0);
         return `<div class="card ${m.pagado ? 'verde' : 'rojo'}" onclick="seleccionarMesa('${m.id}')">
           <strong>${m.nombre}</strong><br>
           <small style="color:var(--muted);">${m.llevar ? 'Para llevar' : 'Mesa'} · ${m.pagado ? 'Pagado' : 'Pendiente'}</small><br>
@@ -470,22 +492,22 @@
         tituloMesa.textContent = m.nombre;
         btnPago.textContent = m.pagado ? 'PAGADO (Verde)' : 'NO PAGADO (Rojo)';
         btnPago.style.background = m.pagado ? '#16a34a' : '#dc2626';
-        chkLlevar.checked = m.llevar;
+        chkLlevar.checked = Boolean(m.llevar);
         cliNombre.style.display = cliTel.style.display = m.llevar ? 'inline-block' : 'none';
         if (document.activeElement !== cliNombre) cliNombre.value = m.cliente || '';
         if (document.activeElement !== cliTel) cliTel.value = m.tel || '';
-        itemsMesa.innerHTML = m.items.map(i => `
+        itemsMesa.innerHTML = (m.items || []).map(i => `
           <li style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <span>${i.nombre} (${money(i.precio)}) ${i.detalle ? '— ' + i.detalle : ''} ${i.enviado ? '<small style="color:#4ade80;">[Enviado]</small>' : ''}</span>
             <button onclick="quitarItem(${i.id})" style="background:#334155; padding:2px 6px; font-size:12px;">✕</button>
           </li>`).join('');
-        totalMesa.textContent = 'Total: ' + money(m.items.reduce((a, b) => a + b.precio, 0));
+        totalMesa.textContent = 'Total: ' + money((m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0));
       }
 
       const renderCol = (n) => state.ordenes.filter(o => !o.listo && o.cocinero === n).map(o => `
         <div class="card rojo" style="margin-bottom:10px; cursor:default;">
-          <strong>${o.mesaNombre}</strong> ${o.llevar ? `<span class="badge">LLEVAR: ${o.cliente}</span>` : ''}
-          <ul>${o.items.map(i => `<li><strong>${i.nombre}</strong>${i.detalle ? '<br><small>' + i.detalle + '</small>' : ''}</li>`).join('')}</ul>
+          <strong>${o.mesaNombre}</strong> ${o.llevar ? `<span class="badge">LLEVAR: ${o.cliente || ''}</span>` : ''}
+          <ul>${(o.items || []).map(i => `<li><strong>${i.nombre}</strong>${i.detalle ? '<br><small>' + i.detalle + '</small>' : ''}</li>`).join('')}</ul>
           <button onclick="marcarListo(${o.id})" style="background:#16a34a; width:100%;">Confirmar: Pedido listo</button>
         </div>`).join('') || '<small style="color:var(--muted);">Sin pedidos pendientes</small>';
 
