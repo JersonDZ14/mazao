@@ -40,6 +40,7 @@
     ul { padding-left:0; list-style:none; margin:10px 0; }
     .item-row { background:#0f172a; border:1px solid #1e293b; border-radius:10px; padding:8px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .item-left { display:flex; align-items:center; gap:8px; }
+    .item-actions { display:flex; gap:5px; flex-shrink:0; }
     .item-icon { width:28px; height:28px; flex-shrink:0; display:flex; align-items:center; justify-content:center; background:#1e293b; border-radius:7px; padding:3px; }
     .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(122px,1fr)); gap:8px; }
     .btn-menu { background:#0f172a; border:1px solid #334155; border-radius:14px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:5px; min-height:102px; }
@@ -132,7 +133,7 @@
           </label>
           <select id="selTipoEntrega" style="display:none;" onchange="cambiarTipoEntregaMesa()">
             <option value="recoger">Para recoger</option>
-            <option value="domicilio">Domicilio</option>
+            <option value="domicilio">Domicilio (+$3.000)</option>
           </select>
           <input id="cliNombre" placeholder="Nombre cliente" style="display:none; flex:1; min-width:130px;" oninput="guardarDatosLlevar()" />
           <input id="cliTel" placeholder="WhatsApp (ej. 573001234567)" style="display:none; flex:1; min-width:150px;" oninput="guardarDatosLlevar()" />
@@ -144,7 +145,10 @@
       <ul id="itemsMesa"></ul>
 
       <div class="row" style="margin-top:8px; padding:10px; background:#020617; border-radius:12px; border:1px solid #1e293b; flex-wrap:wrap;">
-        <strong id="totalMesa" style="font-size:20px; color:#fbbf24;">Total: $0</strong>
+        <div>
+          <strong id="totalMesa" style="font-size:20px; color:#fbbf24; display:block;">Total: $0</strong>
+          <small id="subDomicilioMesa" style="color:#7dd3fc; font-size:12px;"></small>
+        </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="btnWhatsAppMesa" onclick="enviarWhatsAppListo(mesaActivaId)" style="display:none; background:#16a34a; padding:10px 14px; font-size:14px;">Avisar WhatsApp</button>
           <button onclick="enviarCocina()" style="background:#2563eb; padding:10px 16px; font-size:14px;">Enviar a cocina</button>
@@ -194,10 +198,10 @@
   <div class="modal" id="modalLlevar">
     <div class="box">
       <h3 style="margin-top:0;">Nuevo pedido Para Llevar</h3>
-      <p style="font-size:13px; color:var(--muted); margin-top:0;">Elige si el cliente pasa a recoger o es domicilio.</p>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">Elige si el cliente pasa a recoger o es domicilio ($3.000).</p>
       <div class="tipo-switch" style="margin-bottom:10px;">
         <button type="button" id="btnTipoRecoger" class="btn-tipo activo" onclick="setTipoEntregaModal('recoger')">Para recoger</button>
-        <button type="button" id="btnTipoDomicilio" class="btn-tipo" onclick="setTipoEntregaModal('domicilio')">Domicilio</button>
+        <button type="button" id="btnTipoDomicilio" class="btn-tipo" onclick="setTipoEntregaModal('domicilio')">Domicilio (+$3.000)</button>
       </div>
       <div style="display:flex; flex-direction:column; gap:10px;">
         <input id="modLlevarNombre" placeholder="Nombre del cliente (ej. Carlos)" />
@@ -207,6 +211,25 @@
       <div class="row" style="margin-top:14px;">
         <button onclick="cerrarModal('modalLlevar')">Cancelar</button>
         <button onclick="crearPedidoLlevar()" style="background:#0284c7; padding:12px 18px;">Crear pedido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NOTA RÁPIDA -->
+  <div class="modal modal-top" id="modalNota">
+    <div class="box">
+      <h3 id="tituloNota" style="margin-top:0;">Nota rápida</h3>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+        <button type="button" onclick="setNotaRapida('Sin cebolla')" style="padding:6px 10px; font-size:12px;">Sin cebolla</button>
+        <button type="button" onclick="setNotaRapida('Bien asado')" style="padding:6px 10px; font-size:12px;">Bien asado</button>
+        <button type="button" onclick="setNotaRapida('Poca salsa')" style="padding:6px 10px; font-size:12px;">Poca salsa</button>
+        <button type="button" onclick="setNotaRapida('Sin salsas')" style="padding:6px 10px; font-size:12px;">Sin salsas</button>
+        <button type="button" onclick="setNotaRapida('Sin hielo')" style="padding:6px 10px; font-size:12px;">Sin hielo</button>
+      </div>
+      <input id="txtNotaItem" placeholder="Escribe una nota para cocina..." style="width:100%;" />
+      <div class="row" style="margin-top:14px;">
+        <button onclick="cerrarModal('modalNota')">Cancelar</button>
+        <button onclick="guardarNotaItem()" style="background:#16a34a; padding:12px 18px;">Guardar nota</button>
       </div>
     </div>
   </div>
@@ -269,6 +292,8 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
     const docRef = db.collection('mazao').doc('estado_actual');
+
+    const VALOR_DOMICILIO = 3000;
 
     const ICONOS = {
       arepa: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -369,6 +394,7 @@
 
     let state = clonar(estadoInicial);
     let mesaActivaId = null;
+    let itemNotaId = null;
     let draftArepa = null;
     let tipoEntregaModal = 'recoger';
     let sonidoActivo = false;
@@ -457,6 +483,14 @@
     function money(n) { return '$' + Number(n || 0).toLocaleString('es-CO'); }
     function mesaActual() { return state.mesas.find(m => m.id === mesaActivaId); }
     function esMesaFija(id) { return /^m[1-6]$/.test(String(id || '')); }
+    function costoDomicilioMesa(m) {
+      if (!m || !m.llevar || m.tipoEntrega !== 'domicilio') return 0;
+      return (m.items && m.items.length > 0) ? VALOR_DOMICILIO : 0;
+    }
+    function totalMesaCalc(m) {
+      const subtotal = (m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0);
+      return subtotal + costoDomicilioMesa(m);
+    }
 
     function setVista(v) {
       vistaMeseros.style.display = v === 'meseros' ? 'block' : 'none';
@@ -554,7 +588,9 @@
     function limpiarMesa() {
       const m = mesaActual();
       if (!m) return;
-      const total = (m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0);
+      const subtotal = (m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0);
+      const dom = costoDomicilioMesa(m);
+      const total = subtotal + dom;
 
       if (total > 0 && !m.pagado) {
         mostrarToast('No se puede cerrar: marca la mesa como PAGADO primero');
@@ -562,12 +598,14 @@
       }
 
       const msg = total > 0
-        ? `¿Cerrar "${m.nombre}" y registrar venta por ${money(total)}?`
+        ? `¿Cerrar "${m.nombre}" y registrar venta por ${money(total)}${dom ? ` (incluye domicilio ${money(dom)})` : ''}?`
         : `¿Cerrar y vaciar "${m.nombre}"?`;
       if (!confirm(msg)) return;
 
       if (total > 0) {
         const ahora = new Date();
+        const itemsVenta = m.items.map(i => `${i.nombre} (${money(i.precio)})`);
+        if (dom > 0) itemsVenta.push(`Domicilio (${money(dom)})`);
         state.ventas.unshift({
           id: Date.now(),
           fecha: ahora.toLocaleDateString('es-CO'),
@@ -576,8 +614,9 @@
           llevar: Boolean(m.llevar),
           tipoEntrega: m.tipoEntrega || 'recoger',
           direccion: m.direccion || '',
+          domicilio: dom,
           total,
-          items: m.items.map(i => `${i.nombre} (${money(i.precio)})`)
+          items: itemsVenta
         });
       }
 
@@ -647,13 +686,65 @@
       mostrarToast(`Agregado: ${nombre}`);
     }
 
+    function duplicarItem(itemId) {
+      const m = mesaActual();
+      if (!m) return;
+      const orig = m.items.find(i => i.id === itemId);
+      if (!orig) return;
+      addItem(orig.nombre, orig.precio, Boolean(orig.esBebida), orig.detalle || '', Boolean(orig.llevar));
+    }
+
+    function abrirNotaItem(itemId) {
+      const m = mesaActual();
+      if (!m) return;
+      const it = m.items.find(i => i.id === itemId);
+      if (!it) return;
+      itemNotaId = itemId;
+      tituloNota.textContent = `Nota — ${it.nombre}`;
+      txtNotaItem.value = it.detalle || '';
+      abrirModal('modalNota');
+      txtNotaItem.focus();
+    }
+
+    function setNotaRapida(texto) {
+      txtNotaItem.value = texto;
+      txtNotaItem.focus();
+    }
+
+    function guardarNotaItem() {
+      const m = mesaActual();
+      if (!m || itemNotaId === null) return;
+      const it = m.items.find(i => i.id === itemNotaId);
+      if (!it) return;
+      it.detalle = txtNotaItem.value.trim();
+
+      if (it.ordenId) {
+        const orden = state.ordenes.find(o => o.id === it.ordenId);
+        if (orden && Array.isArray(orden.items) && orden.items[0]) {
+          orden.items[0].detalle = it.detalle;
+        }
+      }
+      itemNotaId = null;
+      cerrarModal('modalNota');
+      save();
+      mostrarToast('Nota guardada');
+    }
+
     function quitarItem(itemId) {
       const m = mesaActual();
       if (!m) return;
       const idx = m.items.findIndex(i => i.id === itemId);
       if (idx === -1) return;
       const it = m.items[idx];
-      if (!confirm(`¿Borrar "${it.nombre}" de ${m.nombre}?`)) return;
+
+      if (it.listo) {
+        if (!confirm(`AVISO: "${it.nombre}" ya está marcado como LISTO en cocina. ¿Seguro que deseas borrarlo?`)) return;
+      } else if (it.enviado) {
+        if (!confirm(`AVISO: "${it.nombre}" ya fue enviado a cocina. ¿Seguro que deseas borrarlo?`)) return;
+      } else {
+        if (!confirm(`¿Borrar "${it.nombre}" de ${m.nombre}?`)) return;
+      }
+
       if (!it.esBebida && it.nombre.toLowerCase().includes('arepa')) {
         state.stockArepas += 1;
       }
@@ -839,7 +930,7 @@
 
     function crearTarjetaMesa(m, esExtra) {
       const items = m.items || [];
-      const total = items.reduce((a, b) => a + Number(b.precio || 0), 0);
+      const total = totalMesaCalc(m);
       const listosCount = items.filter(i => i.listo).length;
       const clases = `card ${esExtra ? 'extra-card ' : ''}${m.pagado ? 'verde' : 'rojo'}`;
       const etiquetaEntrega = m.llevar ? (m.tipoEntrega === 'domicilio' ? 'Domicilio' : 'Para recoger') : 'Mesa';
@@ -875,7 +966,8 @@
       const m = mesaActual();
       if (m) {
         const items = m.items || [];
-        const total = items.reduce((a, b) => a + Number(b.precio || 0), 0);
+        const dom = costoDomicilioMesa(m);
+        const total = totalMesaCalc(m);
         const bloqueoCobro = total > 0 && !m.pagado;
         const tipoEntrega = m.tipoEntrega === 'domicilio' ? 'domicilio' : 'recoger';
 
@@ -907,9 +999,14 @@
                 ${i.detalle ? `<div style="font-size:12px; color:var(--muted);">${i.detalle}</div>` : ''}
               </div>
             </div>
-            <button onclick="quitarItem(${i.id})" style="background:#7f1d1d; padding:5px 9px; font-size:12px;" title="Borrar producto">Borrar</button>
+            <div class="item-actions">
+              <button onclick="duplicarItem(${i.id})" style="background:#1d4ed8; padding:5px 8px; font-size:12px;" title="Repetir producto">+1</button>
+              <button onclick="abrirNotaItem(${i.id})" style="background:#334155; padding:5px 8px; font-size:12px;" title="Agregar nota">Nota</button>
+              <button onclick="quitarItem(${i.id})" style="background:${(i.enviado || i.listo) ? '#991b1b' : '#7f1d1d'}; padding:5px 9px; font-size:12px;" title="Borrar producto">Borrar</button>
+            </div>
           </li>`).join('') || '<li style="color:var(--muted); font-size:13px;">Aún no has agregado productos a esta mesa.</li>';
         totalMesa.textContent = 'Total: ' + money(total);
+        subDomicilioMesa.textContent = dom > 0 ? `Incluye domicilio: ${money(dom)}` : '';
       }
 
       const renderCol = (n) => state.ordenes.filter(o => !o.listo && o.cocinero === n).map(o => {
