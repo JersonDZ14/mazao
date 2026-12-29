@@ -110,7 +110,7 @@
         <h3 id="tituloMesa" style="margin:0; font-size:19px;"></h3>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button id="btnPago" onclick="togglePago()"></button>
-          <button onclick="limpiarMesa()" style="background:#475569;">Cerrar y cobrar</button>
+          <button id="btnCerrarMesa" onclick="limpiarMesa()" style="background:#475569;">Cerrar y cobrar</button>
         </div>
       </div>
 
@@ -505,6 +505,12 @@
       const m = mesaActual();
       if (!m) return;
       const total = (m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0);
+
+      if (total > 0 && !m.pagado) {
+        mostrarToast('No se puede cerrar: marca la mesa como PAGADO primero');
+        return;
+      }
+
       const msg = total > 0
         ? `¿Cerrar "${m.nombre}" y registrar venta por ${money(total)}?`
         : `¿Cerrar y vaciar "${m.nombre}"?`;
@@ -657,7 +663,6 @@
         const carga1 = pendientes.filter(o => o.cocinero === 1).length;
         const carga2 = pendientes.filter(o => o.cocinero === 2).length;
 
-        // Cocinero 1 es el principal; Cocinero 2 solo entra de apoyo cuando ya hay carga acumulada
         let cocinero = 1;
         if (pendientes.length > 0 && carga1 > carga2) {
           cocinero = 2;
@@ -702,7 +707,6 @@
       mostrarToast('Pedido cancelado');
     }
 
-    // Cocina SOLO confirma que está listo (NO abre WhatsApp)
     function marcarListo(id) {
       const o = state.ordenes.find(x => x.id === id);
       if (!o) return;
@@ -718,7 +722,6 @@
       mostrarToast(`Listo: ${o.mesaNombre}`);
     }
 
-    // El MESERO envía el WhatsApp manualmente solo para pedidos "Para llevar"
     function enviarWhatsAppListo(mesaId) {
       const m = state.mesas.find(x => x.id === mesaId);
       if (!m || !m.tel) return mostrarToast('Esta orden no tiene número de WhatsApp');
@@ -788,15 +791,23 @@
       const m = mesaActual();
       panelMesa.style.display = m ? 'block' : 'none';
       if (m) {
+        const items = m.items || [];
+        const total = items.reduce((a, b) => a + Number(b.precio || 0), 0);
+        const bloqueoCobro = total > 0 && !m.pagado;
+
         tituloMesa.textContent = m.nombre;
         btnPago.textContent = m.pagado ? 'PAGADO (Verde)' : 'NO PAGADO (Rojo)';
         btnPago.style.background = m.pagado ? '#16a34a' : '#dc2626';
+        btnCerrarMesa.style.background = bloqueoCobro ? '#334155' : '#475569';
+        btnCerrarMesa.style.opacity = bloqueoCobro ? '0.65' : '1';
+        btnCerrarMesa.title = bloqueoCobro ? 'Marca como PAGADO antes de cerrar' : 'Cerrar y cobrar';
+
         chkLlevar.checked = Boolean(m.llevar);
         cliNombre.style.display = cliTel.style.display = m.llevar ? 'inline-block' : 'none';
         if (document.activeElement !== cliNombre) cliNombre.value = m.cliente || '';
         if (document.activeElement !== cliTel) cliTel.value = m.tel || '';
         btnWhatsAppMesa.style.display = (m.llevar && m.tel) ? 'inline-block' : 'none';
-        itemsMesa.innerHTML = (m.items || []).map(i => `
+        itemsMesa.innerHTML = items.map(i => `
           <li class="item-row">
             <div class="item-left">
               <div class="item-icon">${obtenerIconoProducto(i.nombre)}</div>
@@ -810,7 +821,7 @@
             </div>
             <button onclick="quitarItem(${i.id})" style="background:#7f1d1d; padding:5px 9px; font-size:12px;" title="Borrar producto">Borrar</button>
           </li>`).join('') || '<li style="color:var(--muted); font-size:13px;">Aún no has agregado productos a esta mesa.</li>';
-        totalMesa.textContent = 'Total: ' + money((m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0));
+        totalMesa.textContent = 'Total: ' + money(total);
       }
 
       const renderCol = (n) => state.ordenes.filter(o => !o.listo && o.cocinero === n).map(o => `
