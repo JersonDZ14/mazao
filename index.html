@@ -1,3 +1,12 @@
+¡Listo! Ya quedó integrado el control de acceso por código de rol en el **`index.html` completo** de Mazao, usando tus códigos:
+
+* **Meseros (`0000`):** pestaña **Meseros**, pedidos para llevar/domicilio, agregar comida/bebidas y enviar a cocina. Sin acceso a **Ventas**, **Turno** ni **Reiniciar ventas**.
+* **Cocina (`1111`):** pestaña **Cocina**, confirmar listo, cancelar orden y activar sonido. Sin acceso a **Ventas**, **Turno** ni **Cerrar y cobrar**.
+* **Admin (`1379`):** acceso completo a **Meseros**, **Cocina**, **Ventas**, **Turno**, **Cerrar y cobrar** y **Reiniciar ventas**.
+
+En el encabezado agregué el botón **Rol / Bloquear** para cambiar de código en cualquier momento. Recuerda que este candado es para control en pantalla; para blindar Firestore ante accesos externos sigue aplicando reglas con Firebase Auth.
+
+```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -16,6 +25,7 @@
     header { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; padding:12px 14px; background:#020617; position:sticky; top:0; z-index:20; border-bottom:1px solid #1e293b; }
     button { cursor:pointer; border:0; border-radius:10px; padding:10px 12px; font-weight:600; font-size:14px; color:#fff; background:#334155; transition:transform .08s ease, background .15s ease; }
     button:active { transform:scale(0.96); }
+    button:disabled { opacity:.45; cursor:not-allowed; }
     .btn-active { background:#2563eb; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; padding:8px 12px 12px; }
     .card { background:var(--card); border-radius:14px; padding:12px; border:2px solid transparent; cursor:pointer; }
@@ -29,12 +39,13 @@
     .modal { position:fixed; inset:0; background:rgba(0,0,0,.78); display:none; align-items:center; justify-content:center; padding:16px; z-index:40; }
     .modal.open { display:flex; }
     .modal-top { z-index:55; }
+    .modal-lock { z-index:80; background:rgba(2,6,23,.95); }
     .box { background:var(--card); padding:18px; border-radius:16px; max-width:460px; width:100%; max-height:88vh; overflow:auto; border:1px solid #334155; }
     .box-mesa { max-width:680px; }
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:8px 0; }
     .badge { font-size:12px; padding:3px 9px; border-radius:999px; background:#334155; margin-left:6px; font-weight:600; }
     .banner-alerta { background:#7f1d1d; color:#fecaca; padding:10px 12px; margin:10px 12px 0; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
-    .toast { position:fixed; left:16px; bottom:16px; background:#1d4ed8; color:#fff; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:70; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+    .toast { position:fixed; left:16px; bottom:16px; background:#1d4ed8; color:#fff; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:90; box-shadow:0 4px 14px rgba(0,0,0,.4); }
     .toast.show { opacity:1; }
     input, select { padding:10px; border-radius:9px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:14px; }
     ul { padding-left:0; list-style:none; margin:10px 0; }
@@ -65,12 +76,14 @@
     .tipo-switch { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .btn-tipo { background:#0f172a; border:1px solid #334155; color:var(--muted); }
     .btn-tipo.activo { background:#0284c7; border-color:#38bdf8; color:#fff; }
+    .pin-input { width:100%; text-align:center; font-size:24px; letter-spacing:.35em; font-weight:700; }
   </style>
 </head>
 <body>
   <header>
     <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
       <strong style="font-size:17px; letter-spacing:.04em;">MAZAO</strong>
+      <span class="badge" id="rolBadge" style="background:#1d4ed8;">Sin rol</span>
       <span class="badge" id="stockBadge">Arepas: 0</span>
       <span class="badge" id="syncBadge">Conectando...</span>
     </div>
@@ -78,7 +91,8 @@
       <button id="tabMeseros" class="btn-active" onclick="setVista('meseros')">Meseros</button>
       <button id="tabCocina" onclick="setVista('cocina')">Cocina</button>
       <button id="tabVentas" onclick="setVista('ventas')">Ventas</button>
-      <button onclick="pedirStock()">Turno</button>
+      <button id="btnTurno" onclick="pedirStock()">Turno</button>
+      <button onclick="bloquearAcceso()" style="background:#475569;">Rol / Bloquear</button>
     </div>
   </header>
 
@@ -183,7 +197,7 @@
         <strong id="totalVentasDia" style="font-size:26px; color:#4ade80;">$0</strong>
         <small id="cantidadVentasDia" style="color:var(--muted); display:block; margin-top:2px;">0 cuentas cerradas</small>
       </div>
-      <button onclick="limpiarVentas()" style="background:#7f1d1d;">Reiniciar ventas</button>
+      <button id="btnReiniciarVentas" onclick="limpiarVentas()" style="background:#7f1d1d;">Reiniciar ventas</button>
     </div>
     <div style="padding:0 12px;" id="listaVentas"></div>
   </main>
@@ -193,6 +207,19 @@
     Alerta
   </button>
   <div class="toast" id="toast"></div>
+
+  <!-- MODAL ACCESO POR CÓDIGO -->
+  <div class="modal modal-lock open" id="modalAcceso">
+    <div class="box">
+      <h3 style="margin-top:0;">Acceso Mazao</h3>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">Ingresa el código de tu turno para habilitar tus permisos.</p>
+      <form onsubmit="event.preventDefault(); validarCodigoRol();">
+        <input id="inputCodigoRol" class="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" />
+        <div id="errorCodigoRol" style="color:#fca5a5; font-size:13px; min-height:20px; margin-top:8px;"></div>
+        <button type="submit" style="width:100%; background:#2563eb; padding:12px; margin-top:6px;">Entrar</button>
+      </form>
+    </div>
+  </div>
 
   <!-- MODAL NUEVO PARA LLEVAR -->
   <div class="modal" id="modalLlevar">
@@ -294,6 +321,20 @@
     const docRef = db.collection('mazao').doc('estado_actual');
 
     const VALOR_DOMICILIO = 3000;
+
+    const CODIGOS_ROL = {
+      '0000': { rol: 'mesero', label: 'Mesero', color: '#0284c7', vistaInicial: 'meseros' },
+      '1111': { rol: 'cocina', label: 'Cocina', color: '#d97706', vistaInicial: 'cocina' },
+      '1379': { rol: 'admin',  label: 'Admin',  color: '#16a34a', vistaInicial: 'meseros' }
+    };
+
+    const PERMISOS = {
+      mesero: { vistas: ['meseros'], turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
+      cocina: { vistas: ['cocina'],  turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
+      admin:  { vistas: ['meseros', 'cocina', 'ventas'], turno: true, cerrarMesa: true, ventas: true, reiniciarVentas: true }
+    };
+
+    let rolActual = null;
 
     const ICONOS = {
       arepa: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -401,6 +442,57 @@
     let ultimaCantidadOrdenes = 0;
     let toastTimer = null;
 
+    function tienePermiso(clave) {
+      if (!rolActual || !PERMISOS[rolActual]) return false;
+      return Boolean(PERMISOS[rolActual][clave]);
+    }
+
+    function aplicarPermisosUI() {
+      const cfg = Object.values(CODIGOS_ROL).find(c => c.rol === rolActual);
+      if (cfg) {
+        rolBadge.textContent = cfg.label;
+        rolBadge.style.background = cfg.color;
+      } else {
+        rolBadge.textContent = 'Sin rol';
+        rolBadge.style.background = '#334155';
+      }
+
+      tabMeseros.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('meseros') ? 'inline-block' : 'none';
+      tabCocina.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('cocina') ? 'inline-block' : 'none';
+      tabVentas.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('ventas') ? 'inline-block' : 'none';
+      btnTurno.style.display = tienePermiso('turno') ? 'inline-block' : 'none';
+      btnCerrarMesa.style.display = tienePermiso('cerrarMesa') ? 'inline-block' : 'none';
+      btnReiniciarVentas.style.display = tienePermiso('reiniciarVentas') ? 'inline-block' : 'none';
+    }
+
+    function validarCodigoRol() {
+      const codigo = inputCodigoRol.value.trim();
+      const cfg = CODIGOS_ROL[codigo];
+      if (!cfg) {
+        errorCodigoRol.textContent = 'Código inválido.';
+        inputCodigoRol.value = '';
+        inputCodigoRol.focus();
+        return;
+      }
+      rolActual = cfg.rol;
+      errorCodigoRol.textContent = '';
+      inputCodigoRol.value = '';
+      cerrarModal('modalAcceso');
+      aplicarPermisosUI();
+      setVista(cfg.vistaInicial);
+      mostrarToast(`Sesión activa: ${cfg.label}`);
+    }
+
+    function bloquearAcceso() {
+      rolActual = null;
+      cerrarModalMesa();
+      aplicarPermisosUI();
+      errorCodigoRol.textContent = '';
+      inputCodigoRol.value = '';
+      abrirModal('modalAcceso');
+      setTimeout(() => inputCodigoRol.focus(), 50);
+    }
+
     function pintarMenus() {
       gridComida.innerHTML = MENU_COMIDA.map(p => `
         <button class="btn-menu" onclick="${p.esArepa ? `abrirArepa('${p.nombre}', ${p.precio}, '${p.icon}')` : `addItem('${p.nombre}', ${p.precio}, false)`}">
@@ -493,6 +585,10 @@
     }
 
     function setVista(v) {
+      if (!rolActual) return abrirModal('modalAcceso');
+      if (!PERMISOS[rolActual].vistas.includes(v)) {
+        return mostrarToast('Tu rol no tiene acceso a esa vista');
+      }
       vistaMeseros.style.display = v === 'meseros' ? 'block' : 'none';
       vistaCocina.style.display = v === 'cocina' ? 'block' : 'none';
       vistaVentas.style.display = v === 'ventas' ? 'block' : 'none';
@@ -504,6 +600,7 @@
     }
 
     function pedirStock() {
+      if (!tienePermiso('turno')) return mostrarToast('Solo Admin puede cambiar el inventario de turno');
       const val = prompt('¿Cuántas arepas trajiste hoy?', state.stockArepas);
       if (val === null) return;
       const num = Number(val);
@@ -586,6 +683,7 @@
     }
 
     function limpiarMesa() {
+      if (!tienePermiso('cerrarMesa')) return mostrarToast('Solo Admin puede cerrar y cobrar mesas');
       const m = mesaActual();
       if (!m) return;
       const subtotal = (m.items || []).reduce((a, b) => a + Number(b.precio || 0), 0);
@@ -638,6 +736,7 @@
     }
 
     function limpiarVentas() {
+      if (!tienePermiso('reiniciarVentas')) return mostrarToast('Solo Admin puede reiniciar ventas');
       if (!state.ventas.length) return;
       if (!confirm('¿Seguro que quieres borrar el historial de ventas del día?')) return;
       state.ventas = [];
@@ -947,6 +1046,7 @@
     }
 
     function render() {
+      aplicarPermisosUI();
       stockBadge.textContent = 'Arepas: ' + state.stockArepas;
 
       zonaAlertas.innerHTML = (state.alertas || []).map(a => `
@@ -1058,6 +1158,10 @@
     }
 
     pintarMenus();
+    aplicarPermisosUI();
+    setTimeout(() => inputCodigoRol.focus(), 80);
   </script>
 </body>
 </html>
+
+```
