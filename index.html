@@ -35,6 +35,7 @@
     .box-mesa { max-width:680px; }
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:8px 0; }
     .badge { font-size:12px; padding:3px 9px; border-radius:999px; background:#334155; margin-left:6px; font-weight:600; }
+    .badge-hora { font-size:11px; padding:2px 8px; border-radius:999px; background:#0f172a; color:#cbd5e1; border:1px solid #334155; font-weight:600; }
     .banner-alerta { background:#7f1d1d; color:#fecaca; padding:10px 12px; margin:10px 12px 0; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
     .toast { position:fixed; left:16px; bottom:16px; background:#1d4ed8; color:#fff; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:90; box-shadow:0 4px 14px rgba(0,0,0,.4); }
     .toast.show { opacity:1; }
@@ -68,6 +69,14 @@
     .btn-tipo { background:#0f172a; border:1px solid #334155; color:var(--muted); }
     .btn-tipo.activo { background:#0284c7; border-color:#38bdf8; color:#fff; }
     .pin-input { width:100%; text-align:center; font-size:24px; letter-spacing:.35em; font-weight:700; }
+
+    /* Estilos de la Cola de prioridad */
+    .cola-item { background:var(--card); border:1px solid #334155; border-left:4px solid #3b82f6; border-radius:12px; padding:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .cola-item.pos-top { border-left-color:#f59e0b; background:#1e293b; }
+    .cola-num { width:28px; height:28px; border-radius:50%; background:#0f172a; border:1px solid #475569; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#fbbf24; flex-shrink:0; }
+    .cola-controls { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .btn-cola { padding:8px 10px; font-size:13px; background:#334155; }
+    .btn-cola-top { padding:8px 10px; font-size:13px; background:#d97706; color:#000; font-weight:700; }
   </style>
 </head>
 <body>
@@ -80,6 +89,7 @@
     </div>
     <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <button id="tabMeseros" class="btn-active" onclick="setVista('meseros')">Meseros</button>
+      <button id="tabCola" onclick="setVista('cola')">Cola <span id="badgeCola" style="margin-left:3px; opacity:.85;"></span></button>
       <button id="tabCocina" onclick="setVista('cocina')">Cocina</button>
       <button id="tabVentas" onclick="setVista('ventas')">Ventas</button>
       <button id="btnTurno" onclick="pedirStock()">Turno</button>
@@ -117,6 +127,18 @@
       <span>Mesas principales (1–6)</span>
     </div>
     <div class="grid" id="listaMesas"></div>
+  </main>
+
+  <!-- VISTA COLA DE PEDIDOS (PRIORIDAD) -->
+  <main id="vistaCola" style="display:none;">
+    <div style="padding:12px 12px 4px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div>
+        <strong style="font-size:16px;">Cola de pedidos por realizar</strong>
+        <small style="color:var(--muted); display:block;">Mueve los pedidos según prioridad (el #1 sale primero en Cocina).</small>
+      </div>
+      <span class="badge" id="contadorColaVista" style="background:#2563eb;">0 pendientes</span>
+    </div>
+    <div style="padding:8px 12px;" id="listaCola"></div>
   </main>
 
   <!-- MODAL RÁPIDO DE MESA (SIN SCROLL AL FONDO) -->
@@ -171,8 +193,11 @@
   <!-- VISTA COCINA -->
   <main id="vistaCocina" style="display:none;">
     <div style="padding:12px 12px 0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-      <small style="color:var(--muted);">1 tarjeta por producto · Cocinero 1 principal, Cocinero 2 de apoyo</small>
-      <button onclick="activarSonido()" id="btnSonido">Activar sonido</button>
+      <small style="color:var(--muted);">1 tarjeta por producto · Ordenado según la Cola de prioridad</small>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button onclick="regresarUltimoPedido()" id="btnRegresarPedido" style="background:#d97706; color:#000;">↶ Regresar pedido anterior</button>
+        <button onclick="activarSonido()" id="btnSonido">Activar sonido</button>
+      </div>
     </div>
     <div class="cocina-cols">
       <div><h3 style="margin:8px 0;">Cocinero 1 (Principal)</h3><div id="colCocinero1"></div></div>
@@ -320,9 +345,9 @@
     };
 
     const PERMISOS = {
-      mesero: { vistas: ['meseros'], turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
+      mesero: { vistas: ['meseros', 'cola'], turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
       cocina: { vistas: ['cocina'],  turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
-      admin:  { vistas: ['meseros', 'cocina', 'ventas'], turno: true, cerrarMesa: true, ventas: true, reiniciarVentas: true }
+      admin:  { vistas: ['meseros', 'cola', 'cocina', 'ventas'], turno: true, cerrarMesa: true, ventas: true, reiniciarVentas: true }
     };
 
     let rolActual = null;
@@ -449,6 +474,7 @@
       }
 
       tabMeseros.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('meseros') ? 'inline-block' : 'none';
+      tabCola.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('cola') ? 'inline-block' : 'none';
       tabCocina.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('cocina') ? 'inline-block' : 'none';
       tabVentas.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('ventas') ? 'inline-block' : 'none';
       btnTurno.style.display = tienePermiso('turno') ? 'inline-block' : 'none';
@@ -575,15 +601,21 @@
       return subtotal + costoDomicilioMesa(m);
     }
 
+    function horaActualStr() {
+      return new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    }
+
     function setVista(v) {
       if (!rolActual) return abrirModal('modalAcceso');
       if (!PERMISOS[rolActual].vistas.includes(v)) {
         return mostrarToast('Tu rol no tiene acceso a esa vista');
       }
       vistaMeseros.style.display = v === 'meseros' ? 'block' : 'none';
+      vistaCola.style.display = v === 'cola' ? 'block' : 'none';
       vistaCocina.style.display = v === 'cocina' ? 'block' : 'none';
       vistaVentas.style.display = v === 'ventas' ? 'block' : 'none';
       tabMeseros.classList.toggle('btn-active', v === 'meseros');
+      tabCola.classList.toggle('btn-active', v === 'cola');
       tabCocina.classList.toggle('btn-active', v === 'cocina');
       tabVentas.classList.toggle('btn-active', v === 'ventas');
       if (v !== 'meseros') cerrarModalMesa();
@@ -909,11 +941,13 @@
       if (!nuevos.length) return mostrarToast('No hay comida nueva por enviar');
 
       const baseId = Date.now();
+      const hora = horaActualStr();
       nuevos.forEach((item, idx) => {
         const ordenId = baseId + idx;
         item.enviado = true;
         item.listo = false;
         item.ordenId = ordenId;
+        item.hora = hora;
 
         const pendientes = state.ordenes.filter(o => !o.listo);
         const carga1 = pendientes.filter(o => o.cocinero === 1).length;
@@ -929,6 +963,7 @@
 
         state.ordenes.push({
           id: ordenId,
+          hora,
           mesaId: m.id,
           mesaNombre: m.nombre,
           llevar: esLlevarItem,
@@ -938,12 +973,69 @@
           direccion: m.direccion || '',
           cocinero,
           listo: false,
+          listoEn: null,
           items: [{ nombre: item.nombre, detalle: item.detalle }]
         });
       });
 
       save();
-      mostrarToast(`${nuevos.length} producto(s) enviado(s) (principal: Cocinero 1)`);
+      mostrarToast(`${nuevos.length} producto(s) enviado(s) a cocina`);
+    }
+
+    /* ----- CONTROLES DE COLA (TIPO APP DE MÚSICA) ----- */
+    function moverOrdenCola(id, direccion) {
+      const pendientesIdx = [];
+      state.ordenes.forEach((o, i) => {
+        if (!o.listo) pendientesIdx.push(i);
+      });
+      const posEnPendientes = pendientesIdx.findIndex(i => state.ordenes[i].id === id);
+      if (posEnPendientes === -1) return;
+
+      const idxActual = pendientesIdx[posEnPendientes];
+      if (direccion === 'top') {
+        if (posEnPendientes === 0) return;
+        const [orden] = state.ordenes.splice(idxActual, 1);
+        const primerPendienteIdx = state.ordenes.findIndex(o => !o.listo);
+        state.ordenes.splice(primerPendienteIdx === -1 ? 0 : primerPendienteIdx, 0, orden);
+      } else {
+        const nuevoPos = posEnPendientes + direccion;
+        if (nuevoPos < 0 || nuevoPos >= pendientesIdx.length) return;
+        const idxDestino = pendientesIdx[nuevoPos];
+        const temp = state.ordenes[idxActual];
+        state.ordenes[idxActual] = state.ordenes[idxDestino];
+        state.ordenes[idxDestino] = temp;
+      }
+      save();
+      mostrarToast('Orden de cola actualizado');
+    }
+
+    function cambiarCocineroOrden(id, nuevoCocinero) {
+      const o = state.ordenes.find(x => x.id === id);
+      if (!o) return;
+      o.cocinero = Number(nuevoCocinero) === 2 ? 2 : 1;
+      save();
+      mostrarToast(`Asignado a Cocinero ${o.cocinero}`);
+    }
+
+    /* ----- REGRESAR PEDIDO ANTERIOR EN COCINA ----- */
+    function regresarUltimoPedido() {
+      const listos = state.ordenes.filter(o => o.listo);
+      if (!listos.length) return mostrarToast('No hay pedidos marcados como listos para regresar');
+
+      // Toma el que se marcó como listo más recientemente (listoEn), o el último del arreglo
+      listos.sort((a, b) => (Number(b.listoEn || 0) - Number(a.listoEn || 0)));
+      const ultimo = listos[0];
+      ultimo.listo = false;
+      ultimo.listoEn = null;
+
+      const mesa = state.mesas.find(m => m.id === ultimo.mesaId);
+      if (mesa && Array.isArray(mesa.items)) {
+        const item = mesa.items.find(it => it.ordenId === ultimo.id);
+        if (item) item.listo = false;
+      }
+
+      save();
+      mostrarToast(`Regresado a cocina: ${ultimo.mesaNombre}`);
     }
 
     function cancelarPedidoCocina(id) {
@@ -971,6 +1063,7 @@
       const o = state.ordenes.find(x => x.id === id);
       if (!o) return;
       o.listo = true;
+      o.listoEn = Date.now();
 
       const mesa = state.mesas.find(m => m.id === o.mesaId);
       if (mesa && Array.isArray(mesa.items)) {
@@ -1040,6 +1133,12 @@
       aplicarPermisosUI();
       stockBadge.textContent = 'Arepas: ' + state.stockArepas;
 
+      const pendientes = (state.ordenes || []).filter(o => !o.listo);
+      const hayListos = (state.ordenes || []).some(o => o.listo);
+      badgeCola.textContent = pendientes.length ? `(${pendientes.length})` : '';
+      contadorColaVista.textContent = `${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}`;
+      btnRegresarPedido.disabled = !hayListos;
+
       zonaAlertas.innerHTML = (state.alertas || []).map(a => `
         <div class="banner-alerta">
           <span><strong>ALERTA:</strong> ${a.texto}</span>
@@ -1053,6 +1152,38 @@
       badgeExtras.textContent = mesasExtras.length;
       listaExtras.innerHTML = mesasExtras.map(m => crearTarjetaMesa(m, true)).join('');
       listaMesas.innerHTML = mesasFijas.map(m => crearTarjetaMesa(m, false)).join('');
+
+      // Render Vista Cola
+      listaCola.innerHTML = pendientes.map((o, idx) => {
+        const esDom = o.tipoEntrega === 'domicilio';
+        const prod = (o.items && o.items[0]) ? o.items[0] : { nombre: 'Pedido', detalle: '' };
+        const horaStr = o.hora || '--:--';
+        return `
+          <div class="cola-item ${idx === 0 ? 'pos-top' : ''}">
+            <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:200px;">
+              <span class="cola-num">${idx + 1}</span>
+              <div class="item-icon">${obtenerIconoProducto(prod.nombre)}</div>
+              <div>
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+                  <strong style="font-size:15px;">${o.mesaNombre}</strong>
+                  <span class="badge-hora">${horaStr}</span>
+                  ${o.llevar ? `<span class="badge" style="margin-left:0; background:${esDom ? '#7c3aed' : '#0284c7'};">${esDom ? 'DOMICILIO' : 'RECOGER'}</span>` : ''}
+                </div>
+                <div style="font-size:13px; color:#e2e8f0; margin-top:2px;">${prod.nombre}</div>
+                ${prod.detalle ? `<div style="font-size:12px; color:#fde047;">${prod.detalle}</div>` : ''}
+              </div>
+            </div>
+            <div class="cola-controls">
+              <select onchange="cambiarCocineroOrden(${o.id}, this.value)" style="padding:7px 8px; font-size:12px;">
+                <option value="1" ${o.cocinero === 1 ? 'selected' : ''}>Cocinero 1</option>
+                <option value="2" ${o.cocinero === 2 ? 'selected' : ''}>Cocinero 2</option>
+              </select>
+              <button class="btn-cola-top" onclick="moverOrdenCola(${o.id}, 'top')" ${idx === 0 ? 'disabled' : ''} title="Poner de primero">⤒</button>
+              <button class="btn-cola" onclick="moverOrdenCola(${o.id}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir prioridad">↑</button>
+              <button class="btn-cola" onclick="moverOrdenCola(${o.id}, 1)" ${idx === pendientes.length - 1 ? 'disabled' : ''} title="Bajar prioridad">↓</button>
+            </div>
+          </div>`;
+      }).join('') || '<p style="color:var(--muted); text-align:center; padding:24px;">No hay pedidos pendientes en la cola.</p>';
 
       const m = mesaActual();
       if (m) {
@@ -1085,6 +1216,7 @@
               <div>
                 <div style="font-size:14px; font-weight:600;">
                   ${i.nombre} <span style="color:#fbbf24;">(${money(i.precio)})</span>
+                  ${i.hora ? `<span class="badge-hora" style="margin-left:4px;">${i.hora}</span>` : ''}
                   ${i.listo ? '<small style="color:#4ade80;">[LISTO]</small>' : (i.enviado ? '<small style="color:#fbbf24;">[En cocina]</small>' : '')}
                 </div>
                 ${i.detalle ? `<div style="font-size:12px; color:var(--muted);">${i.detalle}</div>` : ''}
@@ -1100,13 +1232,17 @@
         subDomicilioMesa.textContent = dom > 0 ? `Incluye domicilio: ${money(dom)}` : '';
       }
 
-      const renderCol = (n) => state.ordenes.filter(o => !o.listo && o.cocinero === n).map(o => {
+      const renderCol = (n) => pendientes.filter(o => o.cocinero === n).map(o => {
         const esDom = o.tipoEntrega === 'domicilio';
+        const horaStr = o.hora || '--:--';
         return `
         <div class="card rojo" style="margin-bottom:10px; cursor:default;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
             <strong style="font-size:16px;">${o.mesaNombre}</strong>
-            ${o.llevar ? `<span class="badge" style="background:${esDom ? '#7c3aed' : '#0284c7'};">${esDom ? 'DOMICILIO' : 'RECOGER'}</span>` : ''}
+            <div style="display:flex; align-items:center; gap:4px;">
+              <span class="badge-hora">${horaStr}</span>
+              ${o.llevar ? `<span class="badge" style="margin-left:0; background:${esDom ? '#7c3aed' : '#0284c7'};">${esDom ? 'DOMICILIO' : 'RECOGER'}</span>` : ''}
+            </div>
           </div>
           ${(o.llevar && esDom && o.direccion) ? `<div style="font-size:12px; color:#c4b5fd; margin-bottom:6px;">Dir: ${o.direccion}</div>` : ''}
           <ul>${(o.items || []).map(i => `
