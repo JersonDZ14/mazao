@@ -87,9 +87,9 @@
       <span class="badge" id="stockBadge">Arepas: 0</span>
       <span class="badge" id="syncBadge">Conectando...</span>
     </div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
       <button id="tabMeseros" class="btn-active" onclick="setVista('meseros')">Meseros</button>
-      <button id="tabCola" onclick="setVista('cola')">Cola <span id="badgeCola" style="margin-left:3px; opacity:.85;"></span></button>
+      <button id="tabCola" onclick="setVista('cola')" style="display:inline-flex; align-items:center; gap:4px;">Cola <span id="badgeCola" style="opacity:.85;"></span></button>
       <button id="tabCocina" onclick="setVista('cocina')">Cocina</button>
       <button id="tabVentas" onclick="setVista('ventas')">Ventas</button>
       <button id="btnTurno" onclick="pedirStock()">Turno</button>
@@ -346,7 +346,7 @@
 
     const PERMISOS = {
       mesero: { vistas: ['meseros', 'cola'], turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
-      cocina: { vistas: ['cocina'],  turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
+      cocina: { vistas: ['cocina', 'cola'],  turno: false, cerrarMesa: false, ventas: false, reiniciarVentas: false },
       admin:  { vistas: ['meseros', 'cola', 'cocina', 'ventas'], turno: true, cerrarMesa: true, ventas: true, reiniciarVentas: true }
     };
 
@@ -473,10 +473,11 @@
         rolBadge.style.background = '#334155';
       }
 
-      tabMeseros.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('meseros') ? 'inline-block' : 'none';
-      tabCola.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('cola') ? 'inline-block' : 'none';
-      tabCocina.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('cocina') ? 'inline-block' : 'none';
-      tabVentas.style.display = tienePermiso('vistas') && PERMISOS[rolActual].vistas.includes('ventas') ? 'inline-block' : 'none';
+      const vistas = rolActual && PERMISOS[rolActual] ? PERMISOS[rolActual].vistas : [];
+      tabMeseros.style.display = vistas.includes('meseros') ? 'inline-block' : 'none';
+      tabCola.style.display = vistas.includes('cola') ? 'inline-flex' : 'none';
+      tabCocina.style.display = vistas.includes('cocina') ? 'inline-block' : 'none';
+      tabVentas.style.display = vistas.includes('ventas') ? 'inline-block' : 'none';
       btnTurno.style.display = tienePermiso('turno') ? 'inline-block' : 'none';
       btnCerrarMesa.style.display = tienePermiso('cerrarMesa') ? 'inline-block' : 'none';
       btnReiniciarVentas.style.display = tienePermiso('reiniciarVentas') ? 'inline-block' : 'none';
@@ -1022,7 +1023,6 @@
       const listos = state.ordenes.filter(o => o.listo);
       if (!listos.length) return mostrarToast('No hay pedidos marcados como listos para regresar');
 
-      // Toma el que se marcó como listo más recientemente (listoEn), o el último del arreglo
       listos.sort((a, b) => (Number(b.listoEn || 0) - Number(a.listoEn || 0)));
       const ultimo = listos[0];
       ultimo.listo = false;
